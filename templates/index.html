@@ -2,228 +2,619 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Game Character Engine - Design Patterns Arena</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Game Character Engine - Dark Fantasy Arena</title>
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    :root {
+      color-scheme: dark;
+      --panel: rgba(15, 20, 25, .94);
+      --line: rgba(187, 157, 111, .32);
+      --gold: #d7b777;
+      --muted: #a9a69e;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", sans-serif; }
     body {
-      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
-      display: flex; flex-direction: column; align-items: center; padding: 20px;
+      margin: 0; min-height: 100vh; padding: 22px 16px 30px; color: #eee8dc;
+      background: radial-gradient(ellipse at 50% 0, #26303a 0, #11171d 42%, #090c10 100%);
+      display: flex; flex-direction: column; align-items: center;
     }
-    h1 { margin: 0 0 6px; font-size: 24px; color: #38bdf8; }
-    .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 18px; }
-
-    /* Arena */
+    h1 { margin: 0 0 5px; color: #e4c990; font: 700 25px Georgia, serif; letter-spacing: .12em; text-transform: uppercase; }
+    .subtitle { color: #a9a69e; font-size: 12px; margin-bottom: 15px; letter-spacing: .06em; text-align: center; }
     .arena {
-      width: 780px; max-width: 95vw; height: 290px;
-      background: linear-gradient(180deg, #1e293b 0%, #0f172a 70%, #1e3a2f 70%, #14532d 100%);
-      border: 2px solid #334155; border-radius: 16px; position: relative;
-      overflow: hidden; box-shadow: 0 12px 35px rgba(0,0,0,0.5);
+      isolation: isolate; position: relative; overflow: hidden; width: min(100%, 980px); height: 510px;
+      border: 1px solid #625643; border-radius: 12px;
+      background: linear-gradient(180deg, #151e28 0%, #1c2831 44%, #293036 69%, #272522 70%, #171614 100%);
+      box-shadow: 0 20px 60px #000b, inset 0 0 50px #070a0d;
     }
-
-    /* HUD Bars */
-    .hud {
-      display: flex; justify-content: space-between; padding: 14px 20px;
+    .sky {
+      position: absolute; inset: 0 0 29%; overflow: hidden;
+      background: radial-gradient(ellipse at 50% 38%, #39434a 0, #222b33 35%, #151c24 72%, #11161c 100%);
     }
-    .bar-box { width: 42%; }
-    .bar-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
-    .bar-bg { height: 14px; background: #334155; border-radius: 99px; overflow: hidden; }
-    .bar-fill { height: 100%; transition: width 0.35s ease; }
-    #player-bar { background: linear-gradient(90deg, #22c55e, #4ade80); width: 100%; }
-    #enemy-bar { background: linear-gradient(90deg, #ef4444, #f87171); width: 100%; }
-
-    /* Characters */
-    .fighter {
-      position: absolute; bottom: 52px; width: 110px; height: 120px;
-      transition: transform 0.22s ease; display: flex; flex-direction: column; align-items: center;
+    .moon {
+      position: absolute; width: 65px; height: 65px; border-radius: 50%; right: 18%; top: 54px;
+      background: radial-gradient(circle at 38% 36%, #f5eacb, #bdbcae 55%, #75808a 72%, transparent 74%);
+      filter: drop-shadow(0 0 30px #cbd4dc70); opacity: .8;
     }
-    #arthur { left: 100px; }
-    #troll { right: 100px; }
-
-    /* Animations */
-    .lunge-right { transform: translateX(260px) scale(1.08); }
-    .lunge-left { transform: translateX(-260px) scale(1.08); }
-    .shake { animation: shake 0.3s; }
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-10px); filter: brightness(1.8); }
-      75% { transform: translateX(10px); filter: brightness(1.8); }
+    .cloud {
+      position: absolute; height: 90px; width: 48%; left: -5%; top: 80px; opacity: .26;
+      background: radial-gradient(ellipse at 30% 50%, #78818a, transparent 70%);
+      filter: blur(12px); animation: cloud-drift 32s linear infinite alternate;
     }
-
-    /* Decorator Visual Effects */
-    .shield-active::before {
-      content: ""; position: absolute; inset: -10px; border-radius: 50%;
-      border: 4px solid #38bdf8; box-shadow: 0 0 18px #38bdf8;
-      pointer-events: none;
+    .cloud.c2 { left: 50%; top: 8px; width: 58%; animation-duration: 43s; opacity: .18; }
+    @keyframes cloud-drift { to { transform: translateX(90px); } }
+    .ruins {
+      position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 54%;
+      opacity: .82; filter: drop-shadow(0 8px 8px #111);
     }
-    .aura-active::after {
-      content: ""; position: absolute; inset: -16px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(249,115,22,0.35), transparent 70%);
-      animation: pulse 1.2s infinite alternate; pointer-events: none;
+    .ground {
+      position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 32%;
+      background:
+        radial-gradient(ellipse at 50% 0, #6b625344, transparent 57%),
+        repeating-linear-gradient(172deg, transparent 0 17px, #b6a38409 18px 19px, transparent 20px 35px),
+        repeating-linear-gradient(8deg, #0000 0 27px, #d6c6a009 28px 29px, #0000 30px 51px),
+        linear-gradient(#37332c, #191816 74%);
+      border-top: 2px solid #81735b55;
     }
-    @keyframes pulse {
-      from { transform: scale(0.95); opacity: 0.7; }
-      to { transform: scale(1.1); opacity: 1; }
+    .ground::after {
+      content: ""; position: absolute; inset: 0;
+      background: repeating-radial-gradient(ellipse at 25% 35%, #c1ae8512 0 1px, transparent 2px 12px);
+      opacity: .35;
     }
-
-    /* Controls */
-    .panel {
-      width: 780px; max-width: 95vw; margin-top: 16px;
-      background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px;
+    .torch {
+      position: absolute; z-index: 1; bottom: 35%; width: 9px; height: 39px;
+      background: linear-gradient(90deg, #31261c, #87623d, #241c15); border-radius: 2px;
     }
-    .desc { font-size: 13px; color: #cbd5e1; margin-bottom: 12px; }
+    .torch::before {
+      content: ""; position: absolute; width: 19px; height: 27px; left: -5px; top: -25px;
+      background: radial-gradient(ellipse at 50% 75%, #fff2a6 0 9%, #ffb13b 22%, #eb5423 43%, #d9380a33 72%, transparent 74%);
+      filter: drop-shadow(0 0 13px #fa6b22); animation: torch-flicker .16s infinite alternate;
+    }
+    .torch.one { left: 11%; } .torch.two { right: 12%; bottom: 40%; transform: scale(.8); }
+    @keyframes torch-flicker { to { transform: scale(.82, 1.12) rotate(4deg); opacity: .8; } }
+    .hud { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 20px; padding: 16px 19px; }
+    .bar-box { width: 41%; max-width: 370px; text-shadow: 0 2px 4px #000; }
+    .bar-label { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .bar-bg { height: 13px; background: #080a0cdd; border: 1px solid #b6a47b99; padding: 2px; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: inherit; transition: width .36s ease; }
+    #player-bar { width: 100%; background: linear-gradient(90deg, #617b50, #a5bb72, #d1d99a); box-shadow: 0 0 8px #a5bb72; }
+    #enemy-bar { width: 100%; background: linear-gradient(90deg, #651c1a, #bb3929, #e06b43); box-shadow: 0 0 8px #d2432b; }
+    .fighter { position: absolute; z-index: 2; bottom: 38px; display: flex; justify-content: flex-end; align-items: center; transform-origin: 50% 90%; }
+    .fighter.defeated { animation: defeated-pose .75s ease-out forwards !important; filter: grayscale(.65) brightness(.53); }
+    .fighter.defeated svg, .fighter.defeated .cape { animation: none !important; }
+    @keyframes defeated-pose { to { transform: translateY(15px) rotate(12deg) scale(.96); } }
+    #arthur { left: 9%; width: 174px; height: 260px; }
+    #troll { right: 5%; width: 350px; height: 390px; }
+    .fighter svg { overflow: visible; width: 100%; height: 100%; }
+    #arthur svg { animation: hero-idle 2.8s ease-in-out infinite; }
+    #troll svg { animation: troll-breathe 3.8s ease-in-out infinite; transform-origin: 53% 85%; }
+    @keyframes hero-idle { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(.3deg); } }
+    @keyframes troll-breathe { 0%,100% { transform: translateY(0) rotate(-.6deg) scaleY(1); } 50% { transform: translateY(-4px) rotate(.7deg) scaleY(1.012); } }
+    .cape { transform-origin: 45px 63px; animation: cape-sway 2.7s ease-in-out infinite; }
+    @keyframes cape-sway { 0%,100% { transform: skewY(-2deg); } 50% { transform: skewY(3deg); } }
+    .shadow {
+      position: absolute; z-index: -1; left: 10%; right: 10%; bottom: -3px; height: 24px; border-radius: 50%;
+      background: radial-gradient(ellipse, #030303d9, #05050570 54%, transparent 73%); filter: blur(3px);
+    }
+    #troll .shadow { height: 31px; left: 8%; right: 8%; }
+    #vfx { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .shield-active #shield-art { opacity: 1; }
+    #shield-art { opacity: 0; transition: opacity .25s; }
+    .shield-active .barrier { opacity: .5; animation: barrier-shimmer 2.1s linear infinite; }
+    .barrier { opacity: 0; fill: none; stroke: #91c9e6; stroke-width: 2; stroke-dasharray: 6 8; filter: drop-shadow(0 0 4px #78c9f5); }
+    @keyframes barrier-shimmer { 50% { opacity: .16; stroke-dashoffset: 28; } }
+    .aura-active svg { filter: drop-shadow(0 0 6px #f35e19a8); }
+    .attacking { animation: strike .55s cubic-bezier(.15,.7,.25,1) both !important; }
+    .bow-draw { animation: bow-draw .42s ease-in-out both !important; }
+    .recoiling { animation: recoil .34s ease-out both !important; }
+    .enemy-windup { animation: troll-windup .32s ease-in both !important; }
+    .enemy-slam { animation: troll-slam .52s cubic-bezier(.5,0,.7,1) both !important; }
+    .hit { animation: hit-flash .28s steps(2,end) 2; }
+    @keyframes strike { 0% { transform: translateX(0) rotate(0); } 40% { transform: translateX(68px) rotate(-5deg); } 65% { transform: translateX(48px) rotate(3deg); } 100% { transform: translateX(0); } }
+    @keyframes bow-draw { 0%,100% { transform: translateX(0) rotate(0); } 52% { transform: translateX(-6px) rotate(-3deg) scale(.99); } }
+    @keyframes recoil { 25% { transform: translateX(-9px) rotate(2deg); } 100% { transform: translateX(0); } }
+    @keyframes troll-windup { 100% { transform: translateX(-12px) rotate(-7deg) scale(1.035); } }
+    @keyframes troll-slam { 0% { transform: translateX(-12px) rotate(-7deg) scale(1.035); } 48% { transform: translateX(-66px) translateY(15px) rotate(12deg) scale(1.06); } 65% { transform: translateX(-53px) translateY(10px) rotate(7deg); } 100% { transform: translateX(0) rotate(0) scale(1); } }
+    @keyframes hit-flash { 50% { filter: brightness(2.5) sepia(.7) saturate(3); } }
+    .shake-screen { animation: screen-shake .22s linear; }
+    @keyframes screen-shake { 25% { transform: translate(2px, -1px); } 50% { transform: translate(-2px, 1px); } 75% { transform: translate(1px, 2px); } }
+    .panel, .log-box { width: min(100%, 980px); border: 1px solid var(--line); background: var(--panel); box-shadow: 0 10px 24px #0005; }
+    .panel { margin-top: 14px; padding: 14px 16px 16px; border-radius: 10px; }
+    .desc { color: #d4cbb9; font-size: 13px; margin-bottom: 12px; min-height: 18px; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; }
-    button {
-      padding: 9px 14px; border: none; border-radius: 8px; cursor: pointer;
-      font-weight: 600; font-size: 13px; color: white; transition: 0.15s;
+    button { padding: 9px 13px; border: 1px solid #ffffff20; border-radius: 6px; cursor: pointer; color: #f5eee2; font-weight: 650; font-size: 12px; transition: filter .15s, transform .15s; }
+    button:hover:not(:disabled) { filter: brightness(1.2); transform: translateY(-1px); }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    .btn-attack { background: linear-gradient(#9c3426, #612018); }
+    .btn-enemy { background: linear-gradient(#653532, #39211f); }
+    .btn-weapon { background: linear-gradient(#47565d, #29343a); }
+    .btn-buff { background: linear-gradient(#8b6932, #594320); }
+    .btn-reset { background: #343a40; margin-left: auto; }
+    .log-box { margin-top: 12px; border-radius: 8px; padding: 11px 14px; height: 130px; overflow-y: auto; font: 12px/1.6 Consolas, monospace; color: #d7d0c4; }
+    .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; color: #171410; background: #d7b777; font-weight: bold; margin-right: 6px; font-size: 10px; }
+    .hud-log { color: #a8c98e; }
+    .combat-text { position: absolute; z-index: 6; transform: translate(-50%, 0); pointer-events: none; font: 800 21px Georgia, serif; color: #fff0cf; text-shadow: 0 2px 2px #000, 0 0 8px #e94824; animation: float-text .9s ease-out forwards; white-space: nowrap; }
+    .combat-text.blocked { color: #bde8ff; text-shadow: 0 2px 2px #000, 0 0 8px #52baf5; }
+    .shield-status { margin-top: 5px; font-size: 11px; color: #adc8d5; letter-spacing: .03em; }
+    .end-overlay {
+      position: absolute; z-index: 10; inset: 0; display: grid; place-items: center;
+      padding: 20px; background: radial-gradient(ellipse, #080a0de8, #090c10c9 72%, #080a10b8);
+      backdrop-filter: blur(3px);
     }
-    button:hover { filter: brightness(1.15); transform: translateY(-1px); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-    .btn-attack { background: #ef4444; }
-    .btn-enemy { background: #b91c1c; }
-    .btn-weapon { background: #3b82f6; }
-    .btn-buff { background: #f59e0b; color: #0f172a; }
-    .btn-reset { background: #475569; margin-left: auto; }
-
-    /* Log Console */
-    .log-box {
-      width: 780px; max-width: 95vw; margin-top: 14px;
-      background: #020617; border: 1px solid #334155; border-radius: 12px;
-      padding: 12px 16px; height: 145px; overflow-y: auto;
-      font-family: Consolas, monospace; font-size: 12.5px; line-height: 1.6;
+    .end-overlay[hidden] { display: none; }
+    .end-card {
+      width: min(440px, 94%); text-align: center; padding: 30px 25px 26px;
+      border: 1px solid #d5bd85; border-radius: 12px; background: linear-gradient(150deg, #24231f, #101316 65%);
+      box-shadow: 0 0 50px #000d, inset 0 0 28px #d1b46c12;
     }
-    .badge {
-      display: inline-block; padding: 1px 6px; border-radius: 4px;
-      background: #0ea5e9; color: #0f172a; font-weight: bold; margin-right: 6px; font-size: 11px;
+    .end-overlay.defeat .end-card { border-color: #9c3938; box-shadow: 0 0 50px #210808dd, inset 0 0 30px #9b26261c; }
+    .end-overlay.victory .end-card { border-color: #bda45f; box-shadow: 0 0 55px #19391f99, inset 0 0 30px #d2ba6218; }
+    .end-kicker { color: #b8aa8a; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; }
+    .end-overlay h2 { margin: 11px 0 9px; color: #e8c5bd; font: 700 clamp(27px, 5vw, 40px) Georgia, serif; text-shadow: 0 2px 15px #8d1717a8; }
+    .end-overlay.victory h2 { color: #ead99c; text-shadow: 0 2px 15px #61a75f80; }
+    .end-overlay p { margin: 0 0 20px; color: #c9c4b8; font-size: 14px; }
+    .play-again { min-width: 165px; padding: 11px 20px; background: linear-gradient(#a37a37, #64451e); border: 1px solid #dec27d; font-size: 14px; }
+    .end-overlay.defeat .play-again { background: linear-gradient(#963b32, #5c211e); border-color: #d17764; }
+    @keyframes float-text { from { opacity: 0; transform: translate(-50%, 8px) scale(.75); } 15% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -55px) scale(1.12); } }
+    @media (max-width: 650px) {
+      body { padding: 14px 10px 22px; }
+      .arena { height: 430px; }
+      .fighter { bottom: 24px; }
+      #arthur { width: 125px; height: 205px; left: 3%; }
+      #troll { width: 245px; height: 305px; right: -2%; }
+      .hud { padding: 12px 10px; gap: 10px; }
+      .bar-box { width: 48%; }
+      .bar-label { font-size: 11px; }
+      .moon { right: 23%; width: 48px; height: 48px; }
+      .ground { height: 28%; }
+      .torch { bottom: 31%; }
     }
-    .hud-log { color: #4ade80; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
   </style>
 </head>
 <body>
   <h1>Game Character Engine</h1>
-  <div class="subtitle">MVC + Factory Method + Strategy + Decorator + Observer (Live Python Backend)</div>
+  <div class="subtitle">MVC · Factory Method · Strategy · Decorator · Observer — Live Python Backend</div>
 
-  <div class="arena">
+  <main class="arena" id="arena" aria-label="Dark fantasy combat arena">
+    <div class="sky">
+      <div class="moon"></div><div class="cloud"></div><div class="cloud c2"></div>
+      <svg class="ruins" viewBox="0 0 980 240" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#343c40"/><stop offset="1" stop-color="#171b1e"/></linearGradient>
+          <linearGradient id="tower" x2="0" y2="1"><stop stop-color="#4a5050"/><stop offset="1" stop-color="#202426"/></linearGradient>
+        </defs>
+        <path fill="url(#stone)" d="M0 128h47V95h17V70h14v40h43V88h16V45h13v34h25v-24h13v18h38v54h42V95h22V59h15v31h34v-17h13V35h16v30h20v63h34v-36h17V69h12v24h30V66h17V36h14v26h24v66h36V93h17V58h14v39h26V78h17V46h13v33h42V60h17V22h15v39h28v68h38V94h14V62h13v29h34V49h15v79h40v42H0z"/>
+        <path fill="url(#tower)" d="M86 147V69h25V47h7v22h25v78zm186 0V94h22V71h7v23h23v53zm220 0V66h28V43h8v23h25v81zm205 0V86h23V64h8v22h24v61zm166 0V72h25V46h8v26h26v75z"/>
+        <g fill="#11171b"><path d="M96 105h10v22H96zm12 0h8v22h-8zm175 4h10v18h-10zm218-28h11v27h-11zm218 24h10v18h-10zm168-17h10v23h-10z"/></g>
+        <path stroke="#8e826b" stroke-opacity=".14" d="M0 169h980"/>
+      </svg>
+    </div>
+    <div class="torch one"></div><div class="torch two"></div>
+    <div class="ground"></div>
     <div class="hud">
-      <div class="bar-box">
-        <div class="bar-label"><span id="player-name">Arthur</span><span id="player-hp-text">100 / 100 HP</span></div>
-        <div class="bar-bg"><div id="player-bar" class="bar-fill"></div></div>
-      </div>
-      <div class="bar-box">
-        <div class="bar-label"><span id="enemy-name">Grag the Troll</span><span id="enemy-hp-text">150 / 150 HP</span></div>
-        <div class="bar-bg"><div id="enemy-bar" class="bar-fill"></div></div>
-      </div>
+      <div class="bar-box"><div class="bar-label"><span id="player-name">Arthur</span><span id="player-hp-text">100 / 100 HP</span></div><div class="bar-bg"><div id="player-bar" class="bar-fill"></div></div><div id="shield-status" class="shield-status">🛡️ Shield: inactive</div></div>
+      <div class="bar-box"><div class="bar-label"><span id="enemy-name">Grag the Troll</span><span id="enemy-hp-text">150 / 150 HP</span></div><div class="bar-bg"><div id="enemy-bar" class="bar-fill"></div></div></div>
     </div>
 
-    <!-- Arthur SVG -->
     <div id="arthur" class="fighter">
-      <svg width="100" height="115" viewBox="0 0 100 115">
-        <circle cx="45" cy="24" r="14" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
-        <rect x="37" y="21" width="16" height="4" fill="#0f172a"/>
-        <rect x="30" y="40" width="30" height="42" rx="6" fill="#2563eb" stroke="#93c5fd" stroke-width="2"/>
-        <rect x="33" y="82" width="10" height="24" rx="3" fill="#475569"/>
-        <rect x="47" y="82" width="10" height="24" rx="3" fill="#475569"/>
-        <!-- Dynamic Weapon SVG -->
+      <div class="shadow"></div>
+      <svg viewBox="0 0 160 240" role="img" aria-label="Arthur in detailed plate armor">
+        <defs>
+          <linearGradient id="steel" x1="0" x2="1" y2="1"><stop stop-color="#eef0e9"/><stop offset=".22" stop-color="#86939a"/><stop offset=".5" stop-color="#424f58"/><stop offset=".78" stop-color="#aab4b6"/><stop offset="1" stop-color="#34414a"/></linearGradient>
+          <linearGradient id="cape" x2="1" y2="1"><stop stop-color="#a21f26"/><stop offset=".55" stop-color="#64151d"/><stop offset="1" stop-color="#300e16"/></linearGradient>
+          <linearGradient id="blade" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#aebec4"/><stop offset="1" stop-color="#53636b"/></linearGradient>
+          <linearGradient id="leather" x2="0" y2="1"><stop stop-color="#9d6835"/><stop offset="1" stop-color="#4b2d1d"/></linearGradient>
+        </defs>
+        <g class="cape"><path d="M52 61 Q28 72 22 107 L13 207 Q42 193 62 174 L85 84Z" fill="url(#cape)" stroke="#d14a3c" stroke-width="2"/><path d="M22 198l-8 9 10-2 4 8 8-11 13 3-2-12" fill="#6c1720"/></g>
+        <path d="M50 38h38l10 19-9 24H46L36 58z" fill="url(#steel)" stroke="#d2d7d4" stroke-width="2"/>
+        <path d="M43 45 26 48 17 61l7 16 24-7 10-17zm47 0 17 3 10 13-7 16-24-7-10-17z" fill="url(#steel)" stroke="#d8ddd8" stroke-width="2"/>
+        <path d="M47 54 62 61l15-7 10 9-5 38-20 10-20-10-5-38z" fill="url(#steel)" stroke="#d8ddd8" stroke-width="2"/>
+        <path d="m43 66 16 8-6 28-13-7zm45 0-16 8 6 28 13-7z" fill="#59666c" stroke="#bbc2c0"/>
+        <path d="M59 74h13v20H59z" fill="#28343b" stroke="#d9d8c8"/><path d="M62 78h7v9h-7z" fill="#8d3730"/>
+        <path d="M43 56 33 65l5 8 14-9zm46 0 10 9-5 8-14-9z" fill="#78858a" stroke="#d6d9d2"/>
+        <path d="M48 102 42 129l6 27h13l2-30 3-1 3 31h13l6-27-7-27-17 7z" fill="url(#steel)" stroke="#d4d8d1" stroke-width="2"/>
+        <path d="M43 113h44v8H43z" fill="url(#leather)" stroke="#d4b16a"/><path d="M61 113h9v9h-9z" fill="#d3ae61"/>
+        <path d="M42 130 34 157 39 166l13-3 5-30zm42 0 8 27-5 9-13-3-5-30z" fill="url(#steel)" stroke="#c6cecb" stroke-width="2"/>
+        <path d="M39 161h15l4 40H38zm31 0h15l3 40H67z" fill="#313a40" stroke="#aab5b6" stroke-width="2"/>
+        <path d="M35 197h24v9l-5 5H31zM66 197h22l7 14H65z" fill="#252729" stroke="#a9a99e" stroke-width="2"/>
+        <path d="M49 32 52 15l12-9 14 8 4 19-8 14H56z" fill="url(#steel)" stroke="#e0e0d6" stroke-width="2"/>
+        <path d="M49 28 50 14 63 3l18 7 4 18-8-4-3-8-10 5-8-3z" fill="#59656b" stroke="#ccd1cc"/>
+        <path d="M50 28h31l-4 9H54z" fill="#20282d" stroke="#bac4c4"/>
+        <path d="M56 31h19" stroke="#d8c785" stroke-width="2"/><path d="M58 31v4m5-4v4m5-4v4m5-4v4" stroke="#a8b5b4"/>
+        <path d="M82 61q8 6 12 16l-8 9-10-16z" fill="url(#steel)" stroke="#d8ddd8"/>
         <g id="weapon-svg">
-          <rect x="62" y="34" width="6" height="36" rx="2" fill="#e2e8f0"/>
-          <rect x="56" y="64" width="18" height="5" fill="#f59e0b"/>
+          <path d="M96 69 113 21 117 20 112 74 105 93Z" fill="url(#blade)" stroke="#e3e5dc" stroke-width="1.5"/>
+          <path d="m93 74 19-4 3 5-19 5z" fill="#b68e4d" stroke="#e4cc8b"/>
+          <path d="m101 78 6-1-2 28-6 1z" fill="url(#leather)"/><path d="m97 103 11-2 2 4-11 3z" fill="#bea264"/>
         </g>
+        <g id="shield-art">
+          <path d="M24 80 46 86 43 131 31 146 19 131 16 88z" fill="url(#steel)" stroke="#d5c28a" stroke-width="3"/>
+          <path d="m23 91 17 4-2 33-7 9-7-10z" fill="#344b57" stroke="#c4d2d4"/>
+          <path d="m31 98 4 10 8 3-8 4-4 10-4-10-8-4 8-3z" fill="#d4b56d"/>
+          <path d="m18 87 27 7" stroke="#f1e2aa" stroke-width="2"/>
+        </g>
+        <path class="barrier" d="M21 45Q7 89 17 137Q43 177 103 147Q131 111 108 60"/>
       </svg>
     </div>
 
-    <!-- Troll SVG -->
     <div id="troll" class="fighter">
-      <svg width="110" height="120" viewBox="0 0 110 120">
-        <circle cx="55" cy="28" r="17" fill="#65a30d" stroke="#365314" stroke-width="2"/>
-        <circle cx="48" cy="25" r="3" fill="#ef4444"/>
-        <circle cx="62" cy="25" r="3" fill="#ef4444"/>
-        <rect x="32" y="46" width="46" height="48" rx="10" fill="#4d7c0f" stroke="#365314" stroke-width="2"/>
-        <rect x="38" y="94" width="13" height="22" rx="4" fill="#3f6212"/>
-        <rect x="59" y="94" width="13" height="22" rx="4" fill="#3f6212"/>
-        <rect x="14" y="42" width="12" height="40" rx="4" fill="#78350f"/>
+      <div class="shadow"></div>
+      <svg viewBox="0 0 300 340" role="img" aria-label="Towering, scarred troll wielding a spiked war club">
+        <defs>
+          <radialGradient id="hide" cx=".35" cy=".24" r=".8"><stop stop-color="#72745c"/><stop offset=".38" stop-color="#454a3b"/><stop offset=".75" stop-color="#282d29"/><stop offset="1" stop-color="#151a19"/></radialGradient>
+          <linearGradient id="muscle" x2="1" y2="1"><stop stop-color="#777761"/><stop offset=".34" stop-color="#4b5041"/><stop offset=".75" stop-color="#303630"/><stop offset="1" stop-color="#1b211f"/></linearGradient>
+          <linearGradient id="club" x2="1" y2=".2"><stop stop-color="#30231a"/><stop offset=".3" stop-color="#765332"/><stop offset=".55" stop-color="#38291c"/><stop offset=".82" stop-color="#88613a"/><stop offset="1" stop-color="#211a15"/></linearGradient>
+          <radialGradient id="eye"><stop stop-color="#fff5a8"/><stop offset=".2" stop-color="#ff7040"/><stop offset=".52" stop-color="#cf1011"/><stop offset="1" stop-color="#6b0205"/></radialGradient>
+          <radialGradient id="eyeGlow"><stop stop-color="#f33" stop-opacity=".85"/><stop offset="1" stop-color="#f00" stop-opacity="0"/></radialGradient>
+          <linearGradient id="hidecloth" x2=".8" y2="1"><stop stop-color="#76563a"/><stop offset=".5" stop-color="#493321"/><stop offset="1" stop-color="#211c19"/></linearGradient>
+        </defs>
+        <g id="club-art" transform="rotate(-13 234 125)">
+          <path d="M227 247 197 102" stroke="#211914" stroke-width="22" stroke-linecap="round"/>
+          <path d="M226 243 198 105" stroke="url(#club)" stroke-width="17" stroke-linecap="round"/>
+          <path d="m192 145 19-4m-23-8 18-4m-21-9 17-4m-18-8 17-4m-15-9 17-4" stroke="#c18d4d" stroke-width="3" opacity=".8"/>
+          <path d="M178 100Q165 83 178 59l16-34q12-19 25 0l17 35q15 24-1 44l-18 17-25-4z" fill="url(#club)" stroke="#211913" stroke-width="5"/>
+          <path d="m183 72-18-19 7 29-8 7 26 1zm36-26 13-25 1 32 17 9-24 13z" fill="#a9a9a0" stroke="#353431" stroke-width="3"/>
+          <path d="m180 91-21-12 13 24-6 11 28-8zm50-22 20-15-10 26 9 10-29-1z" fill="#c0b9a2" stroke="#37332e" stroke-width="3"/>
+        </g>
+        <path d="M106 78Q67 70 53 99L32 157l21 32 27-15 17-41z" fill="url(#muscle)" stroke="#202522" stroke-width="5"/>
+        <path d="M61 102q-9 27-2 49l16-6 12-36z" fill="#73745d" opacity=".45"/>
+        <path d="M189 82q40-20 57 13l21 66-19 35-27-19-24-46z" fill="url(#muscle)" stroke="#202522" stroke-width="5"/>
+        <path d="M231 104q12 25 7 53l-16-9-13-34z" fill="#88846b" opacity=".25"/>
+        <path d="M77 98Q83 77 115 73l51 5q33 11 39 40l-13 91q-27 30-92 10-27-12-34-36z" fill="url(#hide)" stroke="#1b211e" stroke-width="6"/>
+        <path d="M91 111q22 15 34 3m9 2q20 16 41 2M91 148q22-10 39 1m10-1q18-12 31 0" fill="none" stroke="#83816a" stroke-width="8" opacity=".22"/>
+        <path d="m90 134 16-18-8 21 14 9-18-4-7 13z" fill="#8a493e" opacity=".75"/>
+        <path d="m167 121 18 20-13-4-8 17 2-23z" fill="#9d5145" opacity=".67"/>
+        <path d="M94 167q34 19 81 0" fill="none" stroke="#151a17" stroke-width="7"/>
+        <path d="M96 193q-5 27 5 61l-11 44q6 16 28 12l18-61 7-44z" fill="url(#muscle)" stroke="#202522" stroke-width="5"/>
+        <path d="M153 204q4 33-2 53l19 43q2 15 23 10l3-14-20-53 4-40z" fill="url(#muscle)" stroke="#202522" stroke-width="5"/>
+        <path d="M91 289q17 4 38-1l-5 19q-17 12-37 0zm80 2q19 1 29-5l12 16q-14 15-35 5z" fill="#171a19" stroke="#393a32" stroke-width="3"/>
+        <path d="m91 184 102 1-3 26q-19 8-30 22l-14-25-16 29-15-20-23 13-10-19z" fill="url(#hidecloth)" stroke="#201a15" stroke-width="4"/>
+        <path d="m101 202-2 20 15-8 7 15 9-24m8 2 8 20 9-18 12 9 9-18" fill="none" stroke="#a0835b" stroke-width="4"/>
+        <path d="M100 185 190 190" stroke="#b48b50" stroke-width="7"/><path d="m132 184 13 1-2 14h-12z" fill="#c3a366" stroke="#28231c" stroke-width="2"/>
+        <path d="M102 83Q90 57 101 34q12-26 45-23 37 2 48 30l-7 37-21 25-42-2z" fill="url(#hide)" stroke="#1a201d" stroke-width="5"/>
+        <path d="M96 51 71 33q-9-9-4 11l19 25 17 3zm90-2 25-23q10-6 5 13l-21 26-14 8z" fill="#62634f" stroke="#242821" stroke-width="4"/>
+        <path d="M99 48q18-17 39-9l-4 20-27 6zm44-8q26-7 43 9l-8 18-32-7z" fill="#282d29"/>
+        <path d="M105 54q15-9 27-2l-5 9-21 1zm41-2q14-7 27 3l-5 8-22-2z" fill="url(#eyeGlow)" opacity=".8"/>
+        <path d="M109 56q9-6 17-1l-2 5-14 1zm42-1q8-5 16 2l-3 4-13-1z" fill="url(#eye)"/>
+        <path d="M96 45Q119 28 141 43L133 56Q116 50 102 60zm45-3q28-16 52 5l-13 14q-18-9-34-3z" fill="#292e2a" stroke="#4d5041" stroke-width="4"/>
+        <path d="M139 60q-10 11-3 22l13 6 13-9-5-18z" fill="#373c34"/>
+        <path d="M118 83q20 17 42-1l-7 21q-17 12-32 0z" fill="#191c19" stroke="#77715b" stroke-width="3"/>
+        <path d="m124 89 6 0-2 15-4 0zm22 1 6-2 4 16-5 1z" fill="#d8ca9d" stroke="#514933" stroke-width="2"/>
+        <path d="m108 37 17-9m32 4 14 10m-64 61-8 21m91-7 7 17" stroke="#a45c4a" stroke-width="3" opacity=".8"/>
+        <path d="M86 91 74 119m125-28 15 25" stroke="#b08b58" stroke-width="6"/>
+        <path d="M78 80q-17 17-11 33l20 9 15-19z" fill="url(#muscle)" stroke="#272b25" stroke-width="4"/>
+        <path d="M183 79q25 12 19 34l-20 11-13-20z" fill="url(#muscle)" stroke="#272b25" stroke-width="4"/>
       </svg>
     </div>
-  </div>
+    <canvas id="vfx" aria-hidden="true"></canvas>
+    <div id="end-overlay" class="end-overlay" hidden>
+      <div class="end-card">
+        <div class="end-kicker">The battle has ended</div>
+        <h2 id="outcome-title">Game Over</h2>
+        <p id="outcome-copy">The realm will remember this day.</p>
+        <button class="play-again action-button reset-button" onclick="doAction('/api/reset', {})">Play Again</button>
+      </div>
+    </div>
+  </main>
 
-  <div class="panel">
+  <section class="panel">
     <div class="desc" id="player-desc">Loading character...</div>
     <div class="controls">
-      <button class="btn-attack" onclick="doAction('/api/attack', {}, 'player-attack')">⚔️ Attack</button>
-      <button class="btn-enemy" onclick="doAction('/api/enemy_attack', {}, 'enemy-attack')">💥 Troll Attacks (-20)</button>
-      <button class="btn-weapon" onclick="doAction('/api/weapon', {weapon:'sword'})">🗡️ Sword</button>
-      <button class="btn-weapon" onclick="doAction('/api/weapon', {weapon:'knife'})">🔪 Knife</button>
-      <button class="btn-weapon" onclick="doAction('/api/weapon', {weapon:'bow'})">🏹 Bow</button>
-      <button id="btn-shield" class="btn-buff" onclick="doAction('/api/decorate', {buff:'shield'})">🛡️ Iron Shield</button>
-      <button id="btn-aura" class="btn-buff" onclick="doAction('/api/decorate', {buff:'aura'})">🔥 Magic Aura</button>
-      <button class="btn-reset" onclick="doAction('/api/reset', {})">🔄 Reset</button>
+      <button class="btn-attack action-button" onclick="doAction('/api/attack', {}, 'player-attack')">⚔️ Attack</button>
+      <button class="btn-enemy action-button" onclick="doAction('/api/enemy_attack', {}, 'enemy-attack')">💥 Troll Attacks (-20)</button>
+      <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'sword'})">🗡️ Sword</button>
+      <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'knife'})">🔪 Knife</button>
+      <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'bow'})">🏹 Bow</button>
+      <button id="btn-shield" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'shield'})">🛡️ Iron Shield</button>
+      <button id="btn-aura" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'aura'})">🔥 Magic Aura</button>
+      <button class="btn-reset action-button reset-button" onclick="doAction('/api/reset', {})">🔄 Reset</button>
     </div>
-  </div>
-
-  <div class="log-box" id="log-box"></div>
+  </section>
+  <div class="log-box" id="log-box" aria-live="polite"></div>
 
   <script>
     const weaponSVGs = {
-      sword: '<rect x="62" y="28" width="6" height="42" rx="2" fill="#e2e8f0"/><rect x="56" y="64" width="18" height="5" fill="#f59e0b"/>',
-      knife: '<polygon points="62,48 74,56 62,64" fill="#e2e8f0"/><rect x="57" y="54" width="6" height="5" fill="#78350f"/>',
-      bow:   '<path d="M62 32 Q82 56 62 80" stroke="#b45309" stroke-width="5" fill="none"/><line x1="62" y1="32" x2="62" y2="80" stroke="#e2e8f0" stroke-width="1.5"/>'
+      sword: '<path d="M96 69 113 21 117 20 112 74 105 93Z" fill="url(#blade)" stroke="#e3e5dc" stroke-width="1.5"/><path d="m93 74 19-4 3 5-19 5z" fill="#b68e4d" stroke="#e4cc8b"/><path d="m101 78 6-1-2 28-6 1z" fill="url(#leather)"/><path d="m97 103 11-2 2 4-11 3z" fill="#bea264"/>',
+      knife: '<path d="m99 70 26-24-8 35-14 15z" fill="url(#blade)" stroke="#e3e5dc" stroke-width="1.5"/><path d="m95 77 20-12 3 5-20 13z" fill="#b68e4d"/><path d="m101 81 6-3 7 25-6 3z" fill="url(#leather)"/><path d="m105 104 11-4 2 5-11 5z" fill="#bea264"/>',
+      bow: '<path d="M102 38Q137 70 101 112" fill="none" stroke="#684221" stroke-width="8"/><path d="M102 38Q137 70 101 112" fill="none" stroke="#b17a3e" stroke-width="3"/><path d="M102 38 101 112" stroke="#e1d5bd" stroke-width="1.4"/><path d="m101 73 35-4-4 5-31 1z" fill="url(#blade)" stroke="#fff"/>'
     };
 
+    const arena = document.getElementById("arena");
+    const canvas = document.getElementById("vfx");
+    const ctx = canvas.getContext("2d");
+    const particles = [];
+    const slashes = [];
+    const projectiles = [];
+    const MAX_PARTICLES = 145;
+    let width = 1, height = 1, lastEmit = 0, actionBusy = false, gameOver = false;
+    let currentWeapon = "sword";
+
+    function resizeCanvas() {
+      const rect = arena.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width; height = rect.height;
+      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function addParticle(x, y, options = {}) {
+      if (particles.length >= MAX_PARTICLES) return;
+      const life = options.life || 550 + Math.random() * 600;
+      particles.push({
+        x, y, vx: options.vx ?? (Math.random() - .5) * 28,
+        vy: options.vy ?? (-30 - Math.random() * 55), life, maxLife: life,
+        size: options.size || 2 + Math.random() * 3, kind: options.kind || "fire",
+        seed: Math.random() * 10
+      });
+    }
+    function pointFor(element, x = .5, y = .5) {
+      const r = element.getBoundingClientRect(), a = arena.getBoundingClientRect();
+      return { x: r.left - a.left + r.width * x, y: r.top - a.top + r.height * y };
+    }
+    function burst(x, y, kind = "fire", count = 18) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2, speed = 45 + Math.random() * 170;
+        addParticle(x, y, { kind, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 360 + Math.random() * 420, size: 2 + Math.random() * 4 });
+      }
+    }
+    function drawArrow(x, y, angle, flaming) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+      if (flaming) {
+        const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 20);
+        glow.addColorStop(0, "#fff5b4"); glow.addColorStop(.24, "#ff9c25aa"); glow.addColorStop(1, "#ff391000");
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = "#b88750"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(17, 0); ctx.stroke();
+      ctx.strokeStyle = "#e9e9df"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-18, -.8); ctx.lineTo(17, -.8); ctx.stroke();
+      ctx.fillStyle = "#c8d0d1"; ctx.beginPath(); ctx.moveTo(25, 0); ctx.lineTo(14, -4); ctx.lineTo(16, 0); ctx.lineTo(14, 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#a93a30"; ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(-25, -5); ctx.lineTo(-23, 0); ctx.lineTo(-25, 5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    function shootArrow(flaming) {
+      const start = pointFor(document.getElementById("arthur"), .78, .43);
+      const target = pointFor(document.getElementById("troll"), .18, .49);
+      return new Promise(resolve => {
+        projectiles.push({ start, target, started: performance.now(), duration: 430, flaming, resolve });
+      });
+    }
+
+    function addSlash() {
+      const p = pointFor(document.getElementById("troll"), .31, .48);
+      slashes.push({ x: p.x, y: p.y, born: performance.now(), life: 330 });
+    }
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+      const now = performance.now(), dt = Math.min(.04, (now - (animate.last || now)) / 1000);
+      animate.last = now;
+      if (!gameOver && document.getElementById("arthur").classList.contains("aura-active") && now - lastEmit > 42) {
+        lastEmit = now;
+        const p = pointFor(document.getElementById("arthur"), .48 + (Math.random() - .5) * .55, .82 + Math.random() * .15);
+        addParticle(p.x, p.y, { kind: Math.random() < .15 ? "smoke" : "fire", vx: (Math.random() - .5) * 22, vy: -42 - Math.random() * 65, life: 500 + Math.random() * 500, size: 2 + Math.random() * 5 });
+      }
+      if (now % 180 < dt * 1000) {
+        addParticle(Math.random() * width, height * (.48 + Math.random() * .28), { kind: "wind", vx: -5 + Math.random() * 10, vy: -3, life: 1800, size: 1 + Math.random() * 2 });
+      }
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const projectile = projectiles[i], progress = Math.min(1, (now - projectile.started) / projectile.duration);
+        const dx = projectile.target.x - projectile.start.x, arcHeight = Math.min(45, height * .1);
+        const x = projectile.start.x + dx * progress;
+        const y = projectile.start.y + (projectile.target.y - projectile.start.y) * progress - Math.sin(Math.PI * progress) * arcHeight;
+        if (progress < 1) {
+          addParticle(x - 6, y, { kind: projectile.flaming ? "fire" : "wind", vx: -35 - Math.random() * 45, vy: 5 + Math.random() * 8, life: 240 + Math.random() * 180, size: projectile.flaming ? 3 + Math.random() * 4 : 1 + Math.random() * 2 });
+          const angle = Math.atan2(projectile.target.y - projectile.start.y - Math.cos(Math.PI * progress) * arcHeight * Math.PI / dx, dx);
+          drawArrow(x, y, angle, projectile.flaming);
+        } else {
+          projectiles.splice(i, 1);
+          const hit = pointFor(document.getElementById("troll"), .25, .52);
+          burst(hit.x, hit.y, "spark", 20);
+          if (projectile.flaming) burst(hit.x, hit.y, "fire", 30);
+          projectile.resolve(hit);
+        }
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.life -= dt * 1000; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .994;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        const t = 1 - p.life / p.maxLife, alpha = Math.min(1, p.life / 180) * (1 - t * .45);
+        if (p.kind === "shard") {
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.seed + t * 5);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.seed % 2 < 1 ? "#b8e4f5" : "#c5c8cb";
+          ctx.shadowColor = "#6ccaff"; ctx.shadowBlur = 9;
+          ctx.beginPath(); ctx.moveTo(0, -p.size); ctx.lineTo(p.size * .55, p.size * .8);
+          ctx.lineTo(-p.size * .45, p.size * .45); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        } else if (p.kind === "smoke") {
+          ctx.fillStyle = `rgba(38,34,32,${alpha * .22})`; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.size * (1 + t), p.size * .7, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * (1 + t));
+          if (p.kind === "spark") {
+            grad.addColorStop(0, `rgba(255,255,225,${alpha})`); grad.addColorStop(.35, `rgba(255,193,90,${alpha})`); grad.addColorStop(1, "rgba(255,80,20,0)");
+          } else if (p.kind === "wind") {
+            grad.addColorStop(0, `rgba(206,221,222,${alpha * .5})`); grad.addColorStop(1, "rgba(145,181,190,0)");
+          } else {
+            grad.addColorStop(0, `rgba(255,255,222,${alpha})`); grad.addColorStop(.18, `rgba(255,220,89,${alpha})`); grad.addColorStop(.43, `rgba(255,125,23,${alpha * .9})`); grad.addColorStop(.72, `rgba(197,35,12,${alpha * .6})`); grad.addColorStop(1, "rgba(90,13,9,0)");
+          }
+          ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 + t * .8), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      for (let i = slashes.length - 1; i >= 0; i--) {
+        const s = slashes[i], t = (now - s.born) / s.life;
+        if (t >= 1) { slashes.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = 1 - t; ctx.lineWidth = 10 * (1 - t) + 2; ctx.strokeStyle = "#ffb43c"; ctx.shadowColor = "#ff451d"; ctx.shadowBlur = 20;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 42 + t * 38, Math.PI * (1.15 + t * .2), Math.PI * (1.85 + t * .2)); ctx.stroke();
+        ctx.lineWidth = 2; ctx.strokeStyle = "#fff2bc"; ctx.beginPath(); ctx.arc(s.x, s.y, 42 + t * 38, Math.PI * (1.15 + t * .2), Math.PI * (1.85 + t * .2)); ctx.stroke(); ctx.restore();
+      }
+      ctx.globalCompositeOperation = "source-over";
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
     function addLog(text, pattern, isHud = false) {
-      const box = document.getElementById("log-box");
-      const line = document.createElement("div");
-      if (isHud) {
-        line.className = "hud-log";
-        line.textContent = text;
-      } else {
-        line.innerHTML = (pattern ? `<span class="badge">${pattern}</span>` : "") + text;
+      const box = document.getElementById("log-box"), line = document.createElement("div");
+      if (isHud) { line.className = "hud-log"; line.textContent = text; }
+      else {
+        if (pattern) { const badge = document.createElement("span"); badge.className = "badge"; badge.textContent = pattern; line.appendChild(badge); }
+        line.appendChild(document.createTextNode(text));
       }
       box.prepend(line);
     }
-
+    function floatText(text, element, blocked = false) {
+      const p = pointFor(element, .5, .28), label = document.createElement("div");
+      label.className = `combat-text${blocked ? " blocked" : ""}`; label.textContent = text;
+      label.style.left = `${p.x}px`; label.style.top = `${p.y}px`; arena.appendChild(label);
+      setTimeout(() => label.remove(), 950);
+    }
+    function shieldBreakEffect() {
+      const p = pointFor(document.getElementById("arthur"), .25, .53);
+      for (let i = 0; i < 32; i++) {
+        const angle = Math.random() * Math.PI * 2, speed = 65 + Math.random() * 175;
+        addParticle(p.x, p.y, {
+          kind: "shard", vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 35,
+          life: 480 + Math.random() * 420, size: 4 + Math.random() * 6
+        });
+      }
+      floatText("SHIELD BROKEN!", document.getElementById("arthur"), true);
+    }
     function render(data) {
+      const wasGameOver = gameOver;
+      gameOver = data.game_over === true;
       document.getElementById("player-name").textContent = data.player_name;
       document.getElementById("player-desc").textContent = data.player_desc;
       document.getElementById("player-hp-text").textContent = `${data.player_hp} / 100 HP`;
       document.getElementById("player-bar").style.width = `${Math.max(0, data.player_hp)}%`;
-
       document.getElementById("enemy-name").textContent = data.enemy_name;
       document.getElementById("enemy-hp-text").textContent = `${data.enemy_hp} / 150 HP`;
       document.getElementById("enemy-bar").style.width = `${Math.max(0, (data.enemy_hp / 150) * 100)}%`;
-
+      currentWeapon = data.weapon;
       document.getElementById("weapon-svg").innerHTML = weaponSVGs[data.weapon] || weaponSVGs.sword;
-
       const arthur = document.getElementById("arthur");
       arthur.classList.toggle("shield-active", data.has_shield);
       arthur.classList.toggle("aura-active", data.has_aura);
-
-      document.getElementById("btn-shield").disabled = data.has_shield;
+      const shieldButton = document.getElementById("btn-shield");
+      shieldButton.textContent = data.has_shield
+        ? `🛡️ Iron Shield (${data.shield_hits_left}/3)`
+        : "🛡️ Iron Shield";
+      document.getElementById("shield-status").textContent = data.has_shield
+        ? `🛡️ Shield: ${data.shield_hits_left}/3 hits remaining`
+        : "🛡️ Shield: inactive";
       document.getElementById("btn-aura").disabled = data.has_aura;
-
+      const troll = document.getElementById("troll");
+      arthur.classList.toggle("defeated", gameOver && data.outcome === "defeat");
+      troll.classList.toggle("defeated", gameOver && data.outcome === "victory");
+      if (gameOver) {
+        arthur.classList.remove("attacking", "bow-draw", "recoiling", "enemy-windup", "enemy-slam");
+        troll.classList.remove("attacking", "bow-draw", "recoiling", "enemy-windup", "enemy-slam");
+      }
+      const overlay = document.getElementById("end-overlay");
+      overlay.hidden = !gameOver;
+      overlay.classList.toggle("defeat", data.outcome === "defeat");
+      overlay.classList.toggle("victory", data.outcome === "victory");
+      if (gameOver) {
+        document.getElementById("outcome-title").textContent = data.outcome_message;
+        document.getElementById("outcome-copy").textContent = data.outcome === "defeat"
+          ? "Arthur has fallen. The darkness claims the battlefield."
+          : "The troll is defeated. The town is safe once more.";
+      }
+      if (wasGameOver && !gameOver) {
+        particles.length = 0; slashes.length = 0; projectiles.length = 0;
+        arena.querySelectorAll(".combat-text").forEach(label => label.remove());
+      }
       if (data.log) addLog(data.log, data.pattern);
       (data.hud_events || []).forEach(ev => addLog(ev, "", true));
+      if (data.shield_broken_now === true) shieldBreakEffect();
+      setBusy(actionBusy);
     }
 
-    async function doAction(url, body = {}, anim = "") {
-      if (anim === "player-attack") {
-        const a = document.getElementById("arthur"), t = document.getElementById("troll");
-        a.classList.add("lunge-right");
-        setTimeout(() => { t.classList.add("shake"); a.classList.remove("lunge-right"); }, 220);
-        setTimeout(() => t.classList.remove("shake"), 550);
-      } else if (anim === "enemy-attack") {
-        const a = document.getElementById("arthur"), t = document.getElementById("troll");
-        t.classList.add("lunge-left");
-        setTimeout(() => { a.classList.add("shake"); t.classList.remove("lunge-left"); }, 220);
-        setTimeout(() => a.classList.remove("shake"), 550);
-      }
-
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
+    function setBusy(busy) {
+      actionBusy = busy;
+      document.querySelectorAll(".action-button").forEach(button => {
+        button.disabled = busy || (gameOver && !button.classList.contains("reset-button")) ||
+          (button.id === "btn-shield" && document.getElementById("arthur").classList.contains("shield-active")) ||
+          (button.id === "btn-aura" && document.getElementById("arthur").classList.contains("aura-active"));
       });
-      render(await res.json());
+    }
+    function hitEffect(element, heavy = false) {
+      element.classList.remove("hit"); void element.offsetWidth; element.classList.add("hit");
+      setTimeout(() => element.classList.remove("hit"), 600);
+      if (heavy) arena.classList.add("shake-screen");
+      if (heavy) setTimeout(() => arena.classList.remove("shake-screen"), 250);
+    }
+    async function doAction(url, body = {}, anim = "") {
+      if (actionBusy || (gameOver && url !== "/api/reset")) return;
+      const player = document.getElementById("arthur"), enemy = document.getElementById("troll");
+      const shieldWasActive = player.classList.contains("shield-active");
+      setBusy(true);
+      let request, requestError, renderedAtImpact = false;
+      try {
+        request = fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+          .then(async response => {
+            if (!response.ok) throw new Error(`Request failed (${response.status})`);
+            return response.json();
+          })
+          .catch(error => { requestError = error; return null; });
+        async function renderImpactState() {
+          const data = await request;
+          if (requestError) throw requestError;
+          render(data);
+          renderedAtImpact = true;
+        }
+        if (anim === "player-attack") {
+          const isBow = url === "/api/attack" && currentWeapon === "bow";
+          const flaming = player.classList.contains("aura-active");
+          if (isBow) {
+            player.classList.add("bow-draw");
+            await new Promise(resolve => setTimeout(resolve, 220));
+            player.classList.remove("bow-draw"); player.classList.add("recoiling");
+            const impactPoint = await shootArrow(flaming);
+            await renderImpactState();
+            player.classList.remove("recoiling");
+            if (!gameOver) hitEffect(enemy);
+            floatText(flaming ? "-25 🔥" : "-15", enemy);
+            if (flaming) burst(impactPoint.x, impactPoint.y, "fire", 20);
+          } else {
+            player.classList.add("attacking");
+            await new Promise(resolve => setTimeout(resolve, 290));
+            await renderImpactState();
+            if (!gameOver) hitEffect(enemy);
+            floatText(flaming ? "-25 🔥" : "-15", enemy);
+            if (flaming) { addSlash(); burst(pointFor(enemy, .3, .5).x, pointFor(enemy, .3, .5).y, "fire", 22); }
+            await new Promise(resolve => setTimeout(resolve, 280));
+            player.classList.remove("attacking");
+          }
+        } else if (anim === "enemy-attack") {
+          enemy.classList.add("enemy-windup");
+          await new Promise(resolve => setTimeout(resolve, 260));
+          enemy.classList.remove("enemy-windup"); enemy.classList.add("enemy-slam");
+          await new Promise(resolve => setTimeout(resolve, 240));
+          await renderImpactState();
+          if (!gameOver) hitEffect(player, true);
+          if (shieldWasActive) {
+            const p = pointFor(player, .25, .55); burst(p.x, p.y, "spark", 18); floatText("-5 🛡️ BLOCKED", player, true);
+          } else floatText("-20", player);
+          await new Promise(resolve => setTimeout(resolve, 260));
+          enemy.classList.remove("enemy-slam");
+        }
+        if (!renderedAtImpact) await renderImpactState();
+        if (anim === "enemy-attack" && shieldWasActive) addLog("Iron Shield caps incoming damage at 5.", "Decorator");
+      } catch (error) {
+        addLog(`Action failed: ${error.message}`, "Network");
+      } finally {
+        player.classList.remove("attacking", "bow-draw", "recoiling");
+        enemy.classList.remove("enemy-windup", "enemy-slam");
+        setBusy(false);
+      }
     }
 
-    fetch("/api/state").then(r => r.json()).then(render);
+    fetch("/api/state")
+      .then(response => { if (!response.ok) throw new Error(`Request failed (${response.status})`); return response.json(); })
+      .then(render)
+      .catch(error => addLog(`Unable to load game state: ${error.message}`, "Network"));
   </script>
 </body>
 </html>

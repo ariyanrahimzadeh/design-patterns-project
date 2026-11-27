@@ -37,24 +37,48 @@ def init_game():
     state["hud"] = hud
     state["weapon"] = "sword"
     state["has_shield"] = False
+    state["shield"] = None
+    state["shield_hits_left"] = 0
+    state["shield_broken_now"] = False
     state["has_aura"] = False
 
 init_game()
 
+def game_is_over():
+    return state["player"].health <= 0 or state["enemy"].health <= 0
+
+def remove_shield(character):
+    if isinstance(character, ShieldDecorator):
+        return remove_shield(character._character)
+    if isinstance(character, MagicAuraDecorator):
+        character._character = remove_shield(character._character)
+    return character
+
 def get_status(log_message="", pattern_used=""):
-    return {
+    player_health = state["player"].health
+    enemy_health = state["enemy"].health
+    game_over = player_health <= 0 or enemy_health <= 0
+    outcome = "defeat" if player_health <= 0 else "victory" if enemy_health <= 0 else None
+    status = {
         "player_name": state["player"].name,
         "player_desc": state["player"].describe(),
-        "player_hp": state["player"].health,
+        "player_hp": player_health,
         "enemy_name": state["enemy"].name,
-        "enemy_hp": state["enemy"].health,
+        "enemy_hp": enemy_health,
         "weapon": state["weapon"],
-        "has_shield": state["has_shield"],
+        "has_shield": state["has_shield"] and state["shield"] is not None and state["shield"].is_active,
+        "shield_hits_left": state["shield_hits_left"],
+        "shield_broken_now": state["shield_broken_now"],
         "has_aura": state["has_aura"],
+        "game_over": game_over,
+        "outcome": outcome,
+        "outcome_message": "Game Over" if outcome == "defeat" else "You saved the town" if outcome == "victory" else "",
         "log": log_message,
         "pattern": pattern_used,
         "hud_events": state["hud"].pop_events(),
     }
+    state["shield_broken_now"] = False
+    return status
 
 @app.route("/")
 def index():
@@ -66,8 +90,8 @@ def api_state():
 
 @app.route("/api/attack", methods=["POST"])
 def api_attack():
-    if state["player"].health <= 0 or state["enemy"].health <= 0:
-        return jsonify(get_status("Battle is over! Click Reset to play again.", ""))
+    if game_is_over():
+        return jsonify(get_status())
 
     # Pattern: Strategy (+ Decorator if MagicAura is active)
     attack_msg = state["player"].perform_attack()
@@ -77,6 +101,8 @@ def api_attack():
 
 @app.route("/api/weapon", methods=["POST"])
 def api_weapon():
+    if game_is_over():
+        return jsonify(get_status())
     w = request.json.get("weapon", "sword")
     weapons_map = {
         "sword": SwordBehavior(),
@@ -92,12 +118,17 @@ def api_weapon():
 
 @app.route("/api/decorate", methods=["POST"])
 def api_decorate():
+    if game_is_over():
+        return jsonify(get_status())
     buff = request.json.get("buff")
     if buff == "shield" and not state["has_shield"]:
         # Pattern: Decorator
-        state["player"] = ShieldDecorator(state["player"])
+        shield = ShieldDecorator(state["player"])
+        state["player"] = shield
+        state["shield"] = shield
+        state["shield_hits_left"] = shield.remaining_hits
         state["has_shield"] = True
-        return jsonify(get_status("Equipped Iron Shield (-5 incoming damage)!", "Decorator"))
+        return jsonify(get_status("Equipped Iron Shield (3 hits, caps damage at 5)!", "Decorator"))
     elif buff == "aura" and not state["has_aura"]:
         # Pattern: Decorator
         state["player"] = MagicAuraDecorator(state["player"])
@@ -107,13 +138,23 @@ def api_decorate():
 
 @app.route("/api/enemy_attack", methods=["POST"])
 def api_enemy_attack():
-    if state["player"].health <= 0 or state["enemy"].health <= 0:
-        return jsonify(get_status("Battle is over! Click Reset to play again.", ""))
+    if game_is_over():
+        return jsonify(get_status())
 
     enemy_msg = state["enemy"].perform_attack()
-    # اگر ShieldDecorator فعال باشد، خودکار ۵ واحد از ۲۰ آسیب را کم می‌کند
+    shield = state["shield"]
     state["player"].take_damage(20)
-    return jsonify(get_status(f"Troll counter-attacks: {enemy_msg}", "Decorator + Observer"))
+    combat_log = f"Troll counter-attacks: {enemy_msg}"
+    if shield is not None:
+        state["shield_hits_left"] = shield.remaining_hits
+        if not shield.is_active:
+            state["has_shield"] = False
+            state["shield_hits_left"] = 0
+            state["shield_broken_now"] = True
+            state["player"] = remove_shield(state["player"])
+            state["shield"] = None
+            combat_log += " Iron Shield shattered."
+    return jsonify(get_status(combat_log, "Decorator + Observer"))
 
 @app.route("/api/reset", methods=["POST"])
 def api_reset():

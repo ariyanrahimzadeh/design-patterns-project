@@ -35,13 +35,30 @@ class CharacterDecorator(Character):
 
 # Pattern: Decorator | Role: ConcreteDecorator (Shield)
 class ShieldDecorator(CharacterDecorator):
+    def __init__(self, character: Character, max_hits: int = 3):
+        if max_hits <= 0:
+            raise ValueError("Shield durability must be greater than zero.")
+        super().__init__(character)
+        self.max_hits = max_hits
+        self.remaining_hits = max_hits
+
+    @property
+    def is_active(self) -> bool:
+        return self.remaining_hits > 0
+
     def describe(self) -> str:
-        return f"{self._character.describe()} + [Equipped: Iron Shield]"
+        if not self.is_active:
+            return self._character.describe()
+        return f"{self._character.describe()} + [Equipped: Iron Shield ({self.remaining_hits}/{self.max_hits})]"
 
     def take_damage(self, amount: int) -> None:
-        # سپر ۵ واحد از آسیب ورودی را جذب می‌کند
-        reduced_damage = max(0, amount - 5)
-        self._character.take_damage(reduced_damage)
+        if amount <= 0:
+            self._character.take_damage(0)
+        elif self.is_active:
+            self.remaining_hits -= 1
+            self._character.take_damage(min(amount, 5))
+        else:
+            self._character.take_damage(amount)
 
 
 # Pattern: Decorator | Role: ConcreteDecorator (Magic Aura)
