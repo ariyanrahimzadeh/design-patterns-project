@@ -1,15 +1,202 @@
-# Oyun Karakteri Motoru (Game Character Engine) - EBLG443 Dönem Projesi
+<div align="center">
 
-## 1. Proje Tanımı
-Bu proje, bir rol yapma oyunundaki (RPG) karakter yaratımı, dinamik saldırı stratejileri, zırh/büyü güçlendirmeleri ve durum bildirim mekanizmalarını Nesne Yönelimli Tasarım Kalıpları (GoF) kullanarak çözen modüler bir oyun motorudur.
+# Oyun Karakteri Motoru (Game Character Engine)
 
-## 2. Kullanılan Tasarım Kalıpları
-- **Yaratımsal (Creational):** Factory Method (Karakter üretimi)
-- **Yapısal (Structural):** Decorator (Karaktere dinamik zırh/büyü aurası ekleme)
-- **Davranışsal (Behavioral):** Strategy (Silah ve saldırı davranışı değişimi)
-- **Davranışsal (Behavioral):** Observer (Can ve durum güncellemelerini UI/Log bileşenlerine bildirme)
+### EBLG443 Tasarım Kalıpları — Dönem Projesi
 
-## 3. Kurulum ve Çalıştırma
-Gereksinim: Python 3.10+
+[![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1_Demo-Oyna-2e8b57?style=for-the-badge)](https://design-patterns-project.onrender.com/)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Flask MVC](https://img.shields.io/badge/Flask-MVC-24292f?style=for-the-badge&logo=flask&logoColor=white)
+![Unit Tests](https://img.shields.io/badge/Unit_Tests-11_Passing-3b8f58?style=for-the-badge)
+
+</div>
+
+> [!TIP]
+> **[Canlı demoyu açın](https://design-patterns-project.onrender.com/)** — Uygulamayı kurmadan tarayıcıda deneyebilirsiniz. Render ücretsiz katmanı kullandığından, ilk ziyarette sunucunun uyanması **20–30 saniye** sürebilir.
+
+## İçindekiler
+
+[Proje Özeti](#proje-özeti) ·
+[Kalıp Haritası](#kalıp-haritası) ·
+[Tasarım Kalıpları Özeti](#tasarım-kalıpları-özeti) ·
+[Mimari Diyagram](#mimari-diyagram) ·
+[Öne Çıkan Özellikler](#öne-çıkan-özellikler) ·
+[Klasör Yapısı](#klasör-yapısı) ·
+[Kurulum ve Çalıştırma](#kurulum-ve-çalıştırma) ·
+[Testler](#testler)
+
+## Proje Özeti
+
+Bu proje, bir RPG oyunundaki karakter oluşturma, silah değiştirme, güçlendirme ve can takibi problemlerini modüler bir Python motoru üzerinden ele alır. Factory Method, Strategy, Decorator ve Observer kalıpları; MVC düzeniyle Flask web uygulamasına bağlanır. Oyun kuralları yalnızca Python tarafında (`src/` ve `app.py`) çalışır; [`templates/index.html`](templates/index.html) sunum, animasyon ve kullanıcı etkileşiminden sorumlu **View** katmanıdır.
+
+## Kalıp Haritası
+
+| Kategori | Kalıp | Katılımcı Sınıflar | Dosya | Çözülen Problem |
+|---|---|---|---|---|
+| Yaratımsal (Creational) | **Factory Method** | `CharacterFactory`, `KnightFactory`, `TrollFactory` | [`src/character_factory.py`](src/character_factory.py) | Karakter üretimini somut sınıflardan ayırır; yeni karakter türlerinin eklenmesini kolaylaştırır. |
+| Davranışsal (Behavioral) | **Strategy** | `WeaponBehavior`, `SwordBehavior`, `KnifeBehavior`, `BowAndArrowBehavior` | [`src/weapons.py`](src/weapons.py) | Silah davranışlarını kapsüller ve çalışma zamanında `set_weapon()` ile değiştirmeyi sağlar. |
+| Yapısal (Structural) | **Decorator** | `CharacterDecorator`, `ShieldDecorator`, `MagicAuraDecorator` | [`src/decorators.py`](src/decorators.py) | Karakteri değiştirmeden dayanıklılık ve saldırı güçlendirmelerini dinamik olarak sarar. |
+| Davranışsal (Behavioral) | **Observer** | `CharacterObserver`, `HealthHUD`, `WebHealthHUD` | [`src/characters.py`](src/characters.py), [`src/main.py`](src/main.py), [`app.py`](app.py) | HP değişikliklerini CLI ve web HUD gözlemcilerine bildirir. |
+| Mimari (Compound) | **MVC** | Model: `src/`; Controller: `app.py`; View: `templates/index.html` | [`src/`](src/), [`app.py`](app.py), [`templates/index.html`](templates/index.html) | Oyun modelini ve kurallarını HTTP kontrol akışından ve arayüz sunumundan ayırır. |
+
+Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla açıkça tanımlanmıştır.
+
+## Tasarım Kalıpları Özeti
+
+<details>
+<summary><strong>Factory Method</strong> — Karakter üretimi</summary>
+
+`CharacterFactory` soyut üretim sözleşmesini tanımlar. `KnightFactory` ve `TrollFactory`, uygun başlangıç canı ve silah stratejisiyle somut karakterleri oluşturur.
+</details>
+
+<details>
+<summary><strong>Strategy</strong> — Değiştirilebilir silah davranışı</summary>
+
+`WeaponBehavior` arayüzü ortak saldırı sözleşmesini belirler. `SwordBehavior`, `KnifeBehavior` ve `BowAndArrowBehavior` bu davranışları uygular; karakterin stratejisi çalışma zamanında değiştirilebilir.
+</details>
+
+<details>
+<summary><strong>Decorator</strong> — Bileşimle güçlendirme</summary>
+
+`ShieldDecorator`, gelen pozitif hasarı **3 vuruş boyunca en fazla 5** olacak şekilde sınırlar. Üçüncü vuruşta kalkan kırılır; `app.py` içindeki `remove_shield()` tükenmiş dekoratörü zincirden çıkarır ve kalkan yeniden etkinleştirilebilir. `MagicAuraDecorator`, saldırıya **+15 Fire Damage** ekler; iki dekoratör birlikte ve farklı sıralarda kullanılabilir.
+</details>
+
+<details>
+<summary><strong>Observer</strong> — HP değişikliği bildirimi</summary>
+
+`CharacterObserver`, güncelleme sözleşmesini tanımlar. `HealthHUD` CLI çıktısını, `WebHealthHUD` ise Flask arayüzündeki canlı HUD olay günlüğünü günceller.
+</details>
+
+## Mimari Diyagram
+
+```mermaid
+classDiagram
+    class WeaponBehavior {
+        <<interface>>
+        +use_weapon() str
+    }
+    class SwordBehavior
+    class KnifeBehavior
+    class BowAndArrowBehavior
+    WeaponBehavior <|.. SwordBehavior
+    WeaponBehavior <|.. KnifeBehavior
+    WeaponBehavior <|.. BowAndArrowBehavior
+
+    class CharacterObserver {
+        <<interface>>
+        +update(character_name, health)
+    }
+    class HealthHUD
+    class WebHealthHUD
+    CharacterObserver <|.. HealthHUD
+    CharacterObserver <|.. WebHealthHUD
+
+    class Character {
+        <<abstract>>
+        +name
+        +health
+        +set_weapon(weapon)
+        +perform_attack() str
+        +take_damage(amount)
+        +register_observer(observer)
+        +describe() str
+    }
+    class Knight
+    class Troll
+    Character <|-- Knight
+    Character <|-- Troll
+    Character ..> WeaponBehavior : uses
+    Character --> CharacterObserver : notifies
+
+    class CharacterDecorator {
+        <<abstract>>
+        #_character
+    }
+    class ShieldDecorator {
+        +remaining_hits
+        +is_active
+        +take_damage(amount)
+    }
+    class MagicAuraDecorator {
+        +perform_attack() str
+    }
+    Character <|-- CharacterDecorator
+    CharacterDecorator o--> Character : wraps
+    CharacterDecorator <|-- ShieldDecorator
+    CharacterDecorator <|-- MagicAuraDecorator
+
+    class CharacterFactory {
+        <<abstract>>
+        +create_character(name) Character
+    }
+    class KnightFactory
+    class TrollFactory
+    CharacterFactory <|-- KnightFactory
+    CharacterFactory <|-- TrollFactory
+    KnightFactory ..> Knight : creates
+    TrollFactory ..> Troll : creates
+```
+
+## Öne Çıkan Özellikler
+
+- 🌙 **Dark-fantasy arena:** Fırtınalı gece atmosferi, yıkık kale silüeti ve detaylı boss Troll.
+- 🏹 **Farklı saldırılar:** Yakın dövüş animasyonları ve Arthur'u ileri taşımadan uçan yay-ok projectile'ı.
+- 🔥 **Canvas VFX:** Particle tabanlı Fire Aura, alevli ok izi ve saldırı efektleri.
+- 🛡️ **Dayanıklı kalkan:** Üç vuruşluk koruma, yeniden etkinleştirme ve parçalanma VFX'i.
+- 👁️ **Canlı Observer/Pattern günlüğü:** Backend'den gelen HP güncellemeleri ve kalıp olayları.
+- 🏁 **Savaş sonu ekranları:** Yenilgide **“Game Over”**, zaferde **“You saved the town”**; yeni savaş için Play Again/Reset.
+
+## Klasör Yapısı
+
+```text
+.
+├── app.py
+├── requirements.txt
+├── README.md
+├── src/
+│   ├── character_factory.py
+│   ├── characters.py
+│   ├── decorators.py
+│   ├── main.py
+│   └── weapons.py
+├── templates/
+│   └── index.html
+└── tests/
+    ├── __init__.py
+    └── test_game.py
+```
+
+## Kurulum ve Çalıştırma
+
+Python **3.10 veya üzeri** gereklidir.
+
 ```bash
-python src/main.py
+git clone https://github.com/ariyanrahimzadeh/design-patterns-project.git
+cd design-patterns-project
+```
+
+Bağımlılıkları kurun:
+
+```bash
+pip install -r requirements.txt
+```
+
+Flask web uygulamasını başlatın ve `http://127.0.0.1:5000` adresini açın:
+
+```bash
+python app.py
+```
+
+Komut satırı demosu:
+
+```bash
+python -m src.main
+```
+
+## Testler
+
+Proje, Factory Method, Strategy, Observer, Decorator, kalkan dayanıklılığı/yeniden etkinleştirme ve oyun sonu API kurallarını kapsayan **11 unit test** içerir.
+
+```bash
+python -m unittest discover -s tests
+```
