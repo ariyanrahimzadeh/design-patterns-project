@@ -1,23 +1,110 @@
 from abc import ABC, abstractmethod
 
-# Pattern: Strategy | Role: Strategy (Interface)
+
 class WeaponBehavior(ABC):
+    """Strategy interface for weapon attacks."""
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """Return the weapon name."""
+
+    @property
+    @abstractmethod
+    def attack_type(self) -> str:
+        """Return the weapon's attack style."""
+
+    @property
+    @abstractmethod
+    def base_damage(self) -> int:
+        """Return the weapon's base damage."""
+
+    @property
+    @abstractmethod
+    def armor_penetration(self) -> int:
+        """Return the weapon's armor penetration."""
+
+    @abstractmethod
+    def calculate_damage(self, target_armor: int = 0) -> int:
+        """Calculate damage after armor mitigation."""
+
     @abstractmethod
     def use_weapon(self) -> str:
-        """Returns the attack action message of the weapon."""
-        pass
+        """Return an attack action message."""
 
-# Pattern: Strategy | Role: ConcreteStrategy
-class SwordBehavior(WeaponBehavior):
+
+class _StandardWeaponBehavior(WeaponBehavior):
+    def calculate_damage(self, target_armor: int = 0) -> int:
+        effective_armor = max(0, target_armor - self.armor_penetration)
+        return max(1, self.base_damage - effective_armor)
+
+
+class SwordBehavior(_StandardWeaponBehavior):
+    @property
+    def name(self) -> str:
+        return "Sword"
+
+    @property
+    def attack_type(self) -> str:
+        return "melee"
+
+    @property
+    def base_damage(self) -> int:
+        return 15
+
+    @property
+    def armor_penetration(self) -> int:
+        return 2
+
     def use_weapon(self) -> str:
         return "slashed with a sharp sword!"
 
-# Pattern: Strategy | Role: ConcreteStrategy
-class BowAndArrowBehavior(WeaponBehavior):
-    def use_weapon(self) -> str:
-        return "shot an arrow with high precision!"
 
-# Pattern: Strategy | Role: ConcreteStrategy
-class KnifeBehavior(WeaponBehavior):
+class KnifeBehavior(_StandardWeaponBehavior):
+    def __init__(self) -> None:
+        self._strike_count = 0
+
+    @property
+    def name(self) -> str:
+        return "Knife"
+
+    @property
+    def attack_type(self) -> str:
+        return "stealth"
+
+    @property
+    def base_damage(self) -> int:
+        return 12
+
+    @property
+    def armor_penetration(self) -> int:
+        return 4
+
+    def calculate_damage(self, target_armor: int = 0) -> int:
+        self._strike_count += 1
+        damage = super().calculate_damage(target_armor)
+        return damage + 6 if self._strike_count % 3 == 0 else damage
+
     def use_weapon(self) -> str:
         return "made a swift strike with a dagger!"
+
+
+class BowAndArrowBehavior(_StandardWeaponBehavior):
+    @property
+    def name(self) -> str:
+        return "Bow & Arrow"
+
+    @property
+    def attack_type(self) -> str:
+        return "ranged"
+
+    @property
+    def base_damage(self) -> int:
+        return 14
+
+    @property
+    def armor_penetration(self) -> int:
+        return 5
+
+    def use_weapon(self) -> str:
+        return "shot an arrow with high precision!"

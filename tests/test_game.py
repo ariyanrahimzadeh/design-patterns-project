@@ -1,8 +1,8 @@
 import unittest
 import app as game_app
 from src.character_factory import KnightFactory, TrollFactory
-from src.weapons import KnifeBehavior
-from src.characters import CharacterObserver
+from src.weapons import BowAndArrowBehavior, KnifeBehavior, SwordBehavior
+from src.characters import AttackResult, CharacterObserver
 from src.decorators import ShieldDecorator, MagicAuraDecorator
 
 class MockObserver(CharacterObserver):
@@ -26,6 +26,29 @@ class TestGameEngine(unittest.TestCase):
 
         troll.set_weapon(KnifeBehavior())
         self.assertIn("dagger", troll.perform_attack())
+
+    def test_strategy_stats_armor_and_knife_combo(self):
+        sword = SwordBehavior()
+        knife = KnifeBehavior()
+        bow = BowAndArrowBehavior()
+        self.assertEqual(
+            (sword.name, sword.attack_type, sword.base_damage, sword.armor_penetration),
+            ("Sword", "melee", 15, 2),
+        )
+        self.assertEqual(
+            (knife.name, knife.attack_type, knife.base_damage, knife.armor_penetration),
+            ("Knife", "stealth", 12, 4),
+        )
+        self.assertEqual(
+            (bow.name, bow.attack_type, bow.base_damage, bow.armor_penetration),
+            ("Bow & Arrow", "ranged", 14, 5),
+        )
+        self.assertEqual(sword.calculate_damage(10), 7)
+        self.assertEqual(bow.calculate_damage(10), 9)
+        self.assertEqual(
+            [knife.calculate_damage(10) for _ in range(3)],
+            [6, 6, 12],
+        )
 
     def test_observer_notified_on_damage(self):
         factory = KnightFactory()
@@ -51,6 +74,64 @@ class TestGameEngine(unittest.TestCase):
         self.assertEqual(knight.health, 95)
         self.assertEqual(observer.last_health, 95)
 
+    def test_decorators_delegate_single_character_state_and_unwrap(self):
+        knight = KnightFactory().create_character("Arthur")
+        observer = MockObserver()
+        knight.register_observer(observer)
+        aura = MagicAuraDecorator(knight)
+        shield = ShieldDecorator(aura)
+
+        self.assertEqual(shield.name, knight.name)
+        self.assertEqual(shield.health, knight.health)
+        self.assertEqual(shield.max_health, knight.max_health)
+        self.assertIs(shield.weapon, knight.weapon)
+        self.assertIs(shield.observers, knight.observers)
+        self.assertTrue(shield.has_decorator(MagicAuraDecorator))
+        self.assertTrue(shield.has_decorator(ShieldDecorator))
+        self.assertFalse(hasattr(aura, "_health"))
+
+        unwrapped = shield.unwrap_decorator(MagicAuraDecorator)
+        self.assertIs(unwrapped, shield)
+        self.assertFalse(unwrapped.has_decorator(MagicAuraDecorator))
+        self.assertTrue(unwrapped.has_decorator(ShieldDecorator))
+        unwrapped.take_damage(30)
+        self.assertEqual(knight.health, 95)
+        self.assertEqual(observer.last_health, 95)
+
+    def test_magic_aura_adds_real_damage_and_returns_attack_result(self):
+        attacker = KnightFactory().create_character("Arthur")
+        target = TrollFactory().create_character("Grag")
+        aura = MagicAuraDecorator(attacker, bonus_damage=10)
+
+        result = aura.attack(target)
+
+        self.assertIsInstance(result, AttackResult)
+        self.assertEqual(result.damage_dealt, attacker.weapon.base_damage + 10)
+        self.assertEqual(result.target_remaining_hp, target.health)
+        self.assertEqual(target.max_health - target.health, result.damage_dealt)
+        self.assertIn("10 Fire Damage", result.message)
+
+    def test_decorator_constructor_validation_and_shield_damage_cap(self):
+        knight = KnightFactory().create_character("Arthur")
+        with self.assertRaises(ValueError):
+            MagicAuraDecorator(knight, bonus_damage=0)
+        with self.assertRaises(ValueError):
+            ShieldDecorator(knight, max_hits=0)
+        with self.assertRaises(ValueError):
+            ShieldDecorator(knight, damage_cap=-1)
+
+        observer = MockObserver()
+        knight.register_observer(observer)
+        shield = ShieldDecorator(knight, max_hits=3, damage_cap=5)
+        for expected_health in (95, 90, 85):
+            shield.take_damage(30)
+            self.assertEqual(knight.health, expected_health)
+            self.assertEqual(observer.last_health, expected_health)
+        self.assertEqual(shield.remaining_hits, 0)
+        self.assertFalse(shield.is_active)
+        shield.take_damage(30)
+        self.assertEqual(knight.health, 55)
+
     def test_decorator_stacking_preserves_shield_damage_cap(self):
         for decorate in (
             lambda character: ShieldDecorator(MagicAuraDecorator(character)),
@@ -60,6 +141,23 @@ class TestGameEngine(unittest.TestCase):
             decorated_knight = decorate(knight)
             decorated_knight.take_damage(30)
             self.assertEqual(knight.health, 95)
+
+    def test_decorator_stacking_order_has_same_damage_and_single_notification(self):
+        results = []
+        for decorate in (
+            lambda character: ShieldDecorator(MagicAuraDecorator(character)),
+            lambda character: MagicAuraDecorator(ShieldDecorator(character)),
+        ):
+            attacker = KnightFactory().create_character("Arthur")
+            target = TrollFactory().create_character("Grag")
+            observer = MockObserver()
+            attacker.register_observer(observer)
+            decorated = decorate(attacker)
+            result = decorated.attack(target)
+            decorated.take_damage(30)
+            results.append((result.damage_dealt, attacker.health, observer.last_health))
+
+        self.assertEqual(results, [(25, 95, 95), (25, 95, 95)])
 
     def test_shield_caps_first_three_hits_then_breaks(self):
         knight = KnightFactory().create_character("Arthur")
