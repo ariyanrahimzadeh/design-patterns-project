@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import List, Type
 
-from src.weapons import WeaponBehavior
+from src.weapons import BowAndArrowBehavior, ClubBehavior, KnifeBehavior, SwordBehavior, WeaponBehavior
 
 
 @dataclass(frozen=True)
@@ -43,10 +43,25 @@ class CharacterComponent(ABC):
     def max_health(self) -> int:
         """Return maximum health."""
 
+    @max_health.setter
+    @abstractmethod
+    def max_health(self, value: int) -> None:
+        """Set maximum health."""
+
     @property
     @abstractmethod
     def armor(self) -> int:
         """Return armor rating."""
+
+    @armor.setter
+    @abstractmethod
+    def armor(self, value: int) -> None:
+        """Set armor rating."""
+
+    @property
+    @abstractmethod
+    def role(self) -> str:
+        """Return the character's hero role."""
 
     @property
     @abstractmethod
@@ -82,6 +97,10 @@ class CharacterComponent(ABC):
     @abstractmethod
     def get_attack_damage(self, target_armor: int = 0) -> int:
         """Calculate attack damage against target armor."""
+
+    @abstractmethod
+    def preview_attack_damage(self, target_armor: int = 0) -> int:
+        """Preview attack damage without changing weapon state."""
 
     @abstractmethod
     def perform_attack(self) -> str:
@@ -125,6 +144,7 @@ class Character(CharacterComponent):
         self._armor = armor
         self._weapon = weapon
         self._observers: List[CharacterObserver] = []
+        self._role = type(self).__name__.lower()
 
     @property
     def name(self) -> str:
@@ -142,9 +162,22 @@ class Character(CharacterComponent):
     def max_health(self) -> int:
         return self._max_health
 
+    @max_health.setter
+    def max_health(self, value: int) -> None:
+        self._max_health = value
+        self.health = self.health
+
     @property
     def armor(self) -> int:
         return self._armor
+
+    @armor.setter
+    def armor(self, value: int) -> None:
+        self._armor = value
+
+    @property
+    def role(self) -> str:
+        return self._role
 
     @property
     def weapon(self) -> WeaponBehavior:
@@ -174,6 +207,9 @@ class Character(CharacterComponent):
 
     def get_attack_damage(self, target_armor: int = 0) -> int:
         return self._weapon.calculate_damage(target_armor)
+
+    def preview_attack_damage(self, target_armor: int = 0) -> int:
+        return self._weapon.preview_damage(target_armor)
 
     def perform_attack(self) -> str:
         return f"{self.name} -> {self._weapon.use_weapon()}"
@@ -205,10 +241,40 @@ class Character(CharacterComponent):
 
 
 class Knight(Character):
+    def __init__(self, name: str, health: int = 120, weapon: WeaponBehavior | None = None,
+                 armor: int = 4, max_health: int | None = None) -> None:
+        super().__init__(name, health, weapon or SwordBehavior(), armor, max_health)
+        self._role = "knight"
+
     def describe(self) -> str:
         return f"Knight {self.name} (Health: {self.health})"
 
 
+class Archer(Character):
+    def __init__(self, name: str, health: int = 95, weapon: WeaponBehavior | None = None,
+                 armor: int = 2, max_health: int | None = None) -> None:
+        super().__init__(name, health, weapon or BowAndArrowBehavior(), armor, max_health)
+        self._role = "archer"
+
+    def describe(self) -> str:
+        return f"Archer {self.name} (Health: {self.health})"
+
+
+class Rogue(Character):
+    def __init__(self, name: str, health: int = 90, weapon: WeaponBehavior | None = None,
+                 armor: int = 1, max_health: int | None = None) -> None:
+        super().__init__(name, health, weapon or KnifeBehavior(), armor, max_health)
+        self._role = "rogue"
+
+    def describe(self) -> str:
+        return f"Rogue {self.name} (Health: {self.health})"
+
+
 class Troll(Character):
+    def __init__(self, name: str, health: int = 130, weapon: WeaponBehavior | None = None,
+                 armor: int = 3, max_health: int | None = None) -> None:
+        super().__init__(name, health, weapon or ClubBehavior(), armor, max_health)
+        self._role = "troll"
+
     def describe(self) -> str:
         return f"Troll {self.name} (Health: {self.health})"

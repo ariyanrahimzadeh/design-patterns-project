@@ -25,12 +25,24 @@ class CharacterDecorator(CharacterComponent):
         self._character.health = value
 
     @property
+    def armor(self) -> int:
+        return self._character.armor
+
+    @armor.setter
+    def armor(self, value: int) -> None:
+        self._character.armor = value
+
+    @property
+    def role(self) -> str:
+        return self._character.role
+
+    @property
     def max_health(self) -> int:
         return self._character.max_health
 
-    @property
-    def armor(self) -> int:
-        return self._character.armor
+    @max_health.setter
+    def max_health(self, value: int) -> None:
+        self._character.max_health = value
 
     @property
     def weapon(self) -> WeaponBehavior:
@@ -58,6 +70,9 @@ class CharacterDecorator(CharacterComponent):
 
     def get_attack_damage(self, target_armor: int = 0) -> int:
         return self._character.get_attack_damage(target_armor)
+
+    def preview_attack_damage(self, target_armor: int = 0) -> int:
+        return self._character.preview_attack_damage(target_armor)
 
     def perform_attack(self) -> str:
         return self._character.perform_attack()
@@ -150,6 +165,9 @@ class MagicAuraDecorator(CharacterDecorator):
 
     def get_attack_damage(self, target_armor: int = 0) -> int:
         return self._character.get_attack_damage(target_armor) + self._bonus_damage
+
+    def preview_attack_damage(self, target_armor: int = 0) -> int:
+        return self._character.preview_attack_damage(target_armor) + self._bonus_damage
 
     def perform_attack(self) -> str:
         return (

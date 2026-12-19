@@ -7,7 +7,7 @@
 [![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1_Demo-Oyna-2e8b57?style=for-the-badge)](https://design-patterns-project.onrender.com/)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask MVC](https://img.shields.io/badge/Flask-MVC-24292f?style=for-the-badge&logo=flask&logoColor=white)
-![Unit Tests](https://img.shields.io/badge/Unit_Tests-11_Passing-3b8f58?style=for-the-badge)
+![Unit Tests](https://img.shields.io/badge/Unit_Tests-33_Passing-3b8f58?style=for-the-badge)
 
 </div>
 
@@ -33,11 +33,11 @@ Bu proje, bir RPG oyunundaki karakter oluşturma, silah değiştirme, güçlendi
 
 | Kategori | Kalıp | Katılımcı Sınıflar | Dosya | Çözülen Problem |
 |---|---|---|---|---|
-| Yaratımsal (Creational) | **Factory Method** | `CharacterFactory`, `KnightFactory`, `TrollFactory` | [`src/character_factory.py`](src/character_factory.py) | Karakter üretimini somut sınıflardan ayırır; yeni karakter türlerinin eklenmesini kolaylaştırır. |
+| Yaratımsal (Creational) | **Factory Method** | `CharacterFactory`, `KnightFactory`, `ArcherFactory`, `RogueFactory`, `TrollFactory`, `CharacterFactoryRegistry` | [`src/character_factory.py`](src/character_factory.py) | Seviyeye göre yükleme yapılandırır, kahraman üretimini ve çalışma zamanında sınıf değiştirmeyi yönetir. |
 | Davranışsal (Behavioral) | **Strategy** | `WeaponBehavior`, `SwordBehavior`, `KnifeBehavior`, `BowAndArrowBehavior` | [`src/weapons.py`](src/weapons.py) | Silah davranışlarını kapsüller ve çalışma zamanında `set_weapon()` ile değiştirmeyi sağlar. |
 | Yapısal (Structural) | **Decorator** | `CharacterDecorator`, `ShieldDecorator`, `MagicAuraDecorator` | [`src/decorators.py`](src/decorators.py) | Karakteri değiştirmeden dayanıklılık ve saldırı güçlendirmelerini dinamik olarak sarar. |
 | Davranışsal (Behavioral) | **Observer** | `CharacterObserver`, `HealthHUD`, `WebHealthHUD` | [`src/characters.py`](src/characters.py), [`src/main.py`](src/main.py), [`app.py`](app.py) | HP değişikliklerini CLI ve web HUD gözlemcilerine bildirir. |
-| Mimari (Compound) | **MVC** | Model: `src/`; Controller: `app.py`; View: `templates/index.html` | [`src/`](src/), [`app.py`](app.py), [`templates/index.html`](templates/index.html) | Oyun modelini ve kurallarını HTTP kontrol akışından ve arayüz sunumundan ayırır. |
+| Mimari (Compound) | **MVC** | Model: `src/`; Controller: `GameEngine`, `app.py`; View: `templates/index.html` | [`src/engine.py`](src/engine.py), [`app.py`](app.py), [`templates/index.html`](templates/index.html) | Oyun modelini ve kurallarını HTTP kontrol akışından ve arayüz sunumundan ayırır. |
 
 Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla açıkça tanımlanmıştır.
 
@@ -46,7 +46,7 @@ Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla a
 <details>
 <summary><strong>Factory Method</strong> — Karakter üretimi</summary>
 
-`CharacterFactory` soyut üretim sözleşmesini tanımlar. `KnightFactory` ve `TrollFactory`, uygun başlangıç canı ve silah stratejisiyle somut karakterleri oluşturur.
+`CharacterFactory` üretim sözleşmesini ve seviye bazlı yükleme adımlarını tanımlar. Dört somut fabrika, uygun başlangıç özellikleriyle karakter üretir; `CharacterFactoryRegistry` kahraman seçimini ve çalışma zamanında sınıf değiştirmeyi sağlar.
 </details>
 
 <details>
@@ -58,7 +58,7 @@ Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla a
 <details>
 <summary><strong>Decorator</strong> — Bileşimle güçlendirme</summary>
 
-`ShieldDecorator`, gelen pozitif hasarı **3 vuruş boyunca en fazla 5** olacak şekilde sınırlar. Üçüncü vuruşta kalkan kırılır; `app.py` içindeki `remove_shield()` tükenmiş dekoratörü zincirden çıkarır ve kalkan yeniden etkinleştirilebilir. `MagicAuraDecorator`, saldırıya **+15 Fire Damage** ekler; iki dekoratör birlikte ve farklı sıralarda kullanılabilir.
+`ShieldDecorator`, gelen hasarı **3 vuruş boyunca en fazla 5** olacak şekilde sınırlar. Üçüncü vuruşta kalkan kırılır; `GameEngine` tükenmiş dekoratörü zincirden çıkarır ve kalkan yeniden etkinleştirilebilir. `MagicAuraDecorator`, saldırıya **+10 Fire Damage** ekler; iki dekoratör birlikte ve farklı sıralarda kullanılabilir.
 </details>
 
 <details>
@@ -78,9 +78,11 @@ classDiagram
     class SwordBehavior
     class KnifeBehavior
     class BowAndArrowBehavior
+    class ClubBehavior
     WeaponBehavior <|.. SwordBehavior
     WeaponBehavior <|.. KnifeBehavior
     WeaponBehavior <|.. BowAndArrowBehavior
+    WeaponBehavior <|.. ClubBehavior
 
     class CharacterObserver {
         <<interface>>
@@ -91,21 +93,27 @@ classDiagram
     CharacterObserver <|.. HealthHUD
     CharacterObserver <|.. WebHealthHUD
 
-    class Character {
+    class CharacterComponent {
         <<abstract>>
         +name
+        +role
         +health
-        +set_weapon(weapon)
-        +perform_attack() str
+        +max_health
+        +armor
+        +attack(target) AttackResult
         +take_damage(amount)
-        +register_observer(observer)
-        +describe() str
     }
+    class Character
     class Knight
+    class Archer
+    class Rogue
     class Troll
+    CharacterComponent <|.. Character
     Character <|-- Knight
+    Character <|-- Archer
+    Character <|-- Rogue
     Character <|-- Troll
-    Character ..> WeaponBehavior : uses
+    Character ..> WeaponBehavior : strategy
     Character --> CharacterObserver : notifies
 
     class CharacterDecorator {
@@ -118,23 +126,46 @@ classDiagram
         +take_damage(amount)
     }
     class MagicAuraDecorator {
-        +perform_attack() str
+        +get_attack_damage(target_armor)
     }
-    Character <|-- CharacterDecorator
-    CharacterDecorator o--> Character : wraps
+    CharacterComponent <|.. CharacterDecorator
+    CharacterDecorator o--> CharacterComponent : wraps
     CharacterDecorator <|-- ShieldDecorator
     CharacterDecorator <|-- MagicAuraDecorator
 
     class CharacterFactory {
         <<abstract>>
         +create_character(name) Character
+        +default_weapon() WeaponBehavior
+        +spawn_character(name, level, observers) CharacterComponent
     }
     class KnightFactory
+    class ArcherFactory
+    class RogueFactory
     class TrollFactory
     CharacterFactory <|-- KnightFactory
+    CharacterFactory <|-- ArcherFactory
+    CharacterFactory <|-- RogueFactory
     CharacterFactory <|-- TrollFactory
     KnightFactory ..> Knight : creates
+    ArcherFactory ..> Archer : creates
+    RogueFactory ..> Rogue : creates
     TrollFactory ..> Troll : creates
+    class CharacterFactoryRegistry {
+        +get_factory(role) CharacterFactory
+        +available_heroes() list
+        +switch_character(current, role, level) CharacterComponent
+    }
+    CharacterFactoryRegistry --> CharacterFactory : selects
+    class GameEngine {
+        +get_status()
+        +player_attack()
+        +enemy_attack()
+        +switch_character(role)
+        +reset()
+    }
+    GameEngine --> CharacterFactoryRegistry
+    GameEngine --> CharacterObserver : HUD
 ```
 
 ## Öne Çıkan Özellikler
@@ -144,6 +175,7 @@ classDiagram
 - 🔥 **Canvas VFX:** Particle tabanlı Fire Aura, alevli ok izi ve saldırı efektleri.
 - 🛡️ **Dayanıklı kalkan:** Üç vuruşluk koruma, yeniden etkinleştirme ve parçalanma VFX'i.
 - 👁️ **Canlı Observer/Pattern günlüğü:** Backend'den gelen HP güncellemeleri ve kalıp olayları.
+- 🧙 **Hero Class switcher:** Knight, Archer ve Rogue arasında oyun sırasında geçiş; isim ve HUD gözlemcileri korunur.
 - 🏁 **Savaş sonu ekranları:** Yenilgide **“Game Over”**, zaferde **“You saved the town”**; yeni savaş için Play Again/Reset.
 
 ## Klasör Yapısı
@@ -157,6 +189,7 @@ classDiagram
 │   ├── character_factory.py
 │   ├── characters.py
 │   ├── decorators.py
+│   ├── engine.py
 │   ├── main.py
 │   └── weapons.py
 ├── templates/
@@ -195,7 +228,7 @@ python -m src.main
 
 ## Testler
 
-Proje, Factory Method, Strategy, Observer, Decorator, kalkan dayanıklılığı/yeniden etkinleştirme ve oyun sonu API kurallarını kapsayan **11 unit test** içerir.
+Proje, Factory Method doğrulama/seviye ölçekleme, dört fabrika, Observer koruma, Strategy, Decorator, kalkan kırılması ve Flask MVC entegrasyon akışlarını kapsayan **33 deterministik unit test** içerir.
 
 ```bash
 python -m unittest discover -s tests

@@ -28,6 +28,10 @@ class WeaponBehavior(ABC):
     def calculate_damage(self, target_armor: int = 0) -> int:
         """Calculate damage after armor mitigation."""
 
+    def preview_damage(self, target_armor: int = 0) -> int:
+        effective_armor = max(0, target_armor - self.armor_penetration)
+        return max(1, self.base_damage - effective_armor)
+
     @abstractmethod
     def use_weapon(self) -> str:
         """Return an attack action message."""
@@ -85,6 +89,10 @@ class KnifeBehavior(_StandardWeaponBehavior):
         damage = super().calculate_damage(target_armor)
         return damage + 6 if self._strike_count % 3 == 0 else damage
 
+    def preview_damage(self, target_armor: int = 0) -> int:
+        damage = super().preview_damage(target_armor)
+        return damage + 6 if (self._strike_count + 1) % 3 == 0 else damage
+
     def use_weapon(self) -> str:
         return "made a swift strike with a dagger!"
 
@@ -108,3 +116,24 @@ class BowAndArrowBehavior(_StandardWeaponBehavior):
 
     def use_weapon(self) -> str:
         return "shot an arrow with high precision!"
+
+
+class ClubBehavior(_StandardWeaponBehavior):
+    @property
+    def name(self) -> str:
+        return "Heavy Club"
+
+    @property
+    def attack_type(self) -> str:
+        return "melee"
+
+    @property
+    def base_damage(self) -> int:
+        return 16
+
+    @property
+    def armor_penetration(self) -> int:
+        return 1
+
+    def use_weapon(self) -> str:
+        return "smashed with a heavy club!"

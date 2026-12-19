@@ -129,6 +129,7 @@
     .btn-weapon { background: linear-gradient(#47565d, #29343a); }
     .btn-buff { background: linear-gradient(#8b6932, #594320); }
     .btn-reset { background: #343a40; margin-left: auto; }
+    .hero-select { padding: 8px 10px; border: 1px solid #d7b77766; border-radius: 6px; background: #252a2d; color: #f5eee2; font-size: 12px; }
     .log-box { margin-top: 12px; border-radius: 8px; padding: 11px 14px; height: 130px; overflow-y: auto; font: 12px/1.6 Consolas, monospace; color: #d7d0c4; }
     .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; color: #171410; background: #d7b777; font-weight: bold; margin-right: 6px; font-size: 10px; }
     .hud-log { color: #a8c98e; }
@@ -303,10 +304,14 @@
     <div class="desc" id="player-desc">Loading character...</div>
     <div class="controls">
       <button class="btn-attack action-button" onclick="doAction('/api/attack', {}, 'player-attack')">⚔️ Attack</button>
-      <button class="btn-enemy action-button" onclick="doAction('/api/enemy_attack', {}, 'enemy-attack')">💥 Troll Attacks (-20)</button>
+      <button class="btn-enemy action-button" onclick="doAction('/api/enemy_attack', {}, 'enemy-attack')">💥 Troll Attacks</button>
       <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'sword'})">🗡️ Sword</button>
       <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'knife'})">🔪 Knife</button>
       <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'bow'})">🏹 Bow</button>
+      <label for="hero-class" class="subtitle" style="align-self:center;margin:0">Hero Class</label>
+      <select id="hero-class" class="hero-select action-button" aria-label="Hero Class" onchange="doAction('/api/switch_character', {role:this.value})">
+        <option value="knight">Knight</option><option value="archer">Archer</option><option value="rogue">Rogue</option>
+      </select>
       <button id="btn-shield" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'shield'})">🛡️ Iron Shield</button>
       <button id="btn-aura" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'aura'})">🔥 Magic Aura</button>
       <button class="btn-reset action-button reset-button" onclick="doAction('/api/reset', {})">🔄 Reset</button>
@@ -486,11 +491,12 @@
       gameOver = data.game_over === true;
       document.getElementById("player-name").textContent = data.player_name;
       document.getElementById("player-desc").textContent = data.player_desc;
-      document.getElementById("player-hp-text").textContent = `${data.player_hp} / 100 HP`;
-      document.getElementById("player-bar").style.width = `${Math.max(0, data.player_hp)}%`;
+      document.getElementById("player-hp-text").textContent = `${data.player_hp} / ${data.player_max_hp} HP`;
+      document.getElementById("player-bar").style.width = `${Math.max(0, (data.player_hp / data.player_max_hp) * 100)}%`;
       document.getElementById("enemy-name").textContent = data.enemy_name;
-      document.getElementById("enemy-hp-text").textContent = `${data.enemy_hp} / 150 HP`;
-      document.getElementById("enemy-bar").style.width = `${Math.max(0, (data.enemy_hp / 150) * 100)}%`;
+      document.getElementById("enemy-hp-text").textContent = `${data.enemy_hp} / ${data.enemy_max_hp} HP`;
+      document.getElementById("enemy-bar").style.width = `${Math.max(0, (data.enemy_hp / data.enemy_max_hp) * 100)}%`;
+      document.getElementById("hero-class").value = data.hero_role;
       currentWeapon = data.weapon;
       document.getElementById("weapon-svg").innerHTML = weaponSVGs[data.weapon] || weaponSVGs.sword;
       const arthur = document.getElementById("arthur");
@@ -549,6 +555,8 @@
       if (actionBusy || (gameOver && url !== "/api/reset")) return;
       const player = document.getElementById("arthur"), enemy = document.getElementById("troll");
       const shieldWasActive = player.classList.contains("shield-active");
+      const enemyHealthBefore = Number(document.getElementById("enemy-hp-text").textContent.split(" / ")[0]);
+      const playerHealthBefore = Number(document.getElementById("player-hp-text").textContent.split(" / ")[0]);
       setBusy(true);
       let request, requestError, renderedAtImpact = false;
       try {
@@ -563,6 +571,7 @@
           if (requestError) throw requestError;
           render(data);
           renderedAtImpact = true;
+            return data;
         }
         if (anim === "player-attack") {
           const isBow = url === "/api/attack" && currentWeapon === "bow";
@@ -572,17 +581,17 @@
             await new Promise(resolve => setTimeout(resolve, 220));
             player.classList.remove("bow-draw"); player.classList.add("recoiling");
             const impactPoint = await shootArrow(flaming);
-            await renderImpactState();
+            const data = await renderImpactState();
             player.classList.remove("recoiling");
             if (!gameOver) hitEffect(enemy);
-            floatText(flaming ? "-25 🔥" : "-15", enemy);
+            floatText(`-${Math.max(0, enemyHealthBefore - data.enemy_hp)}${flaming ? " 🔥" : ""}`, enemy);
             if (flaming) burst(impactPoint.x, impactPoint.y, "fire", 20);
           } else {
             player.classList.add("attacking");
             await new Promise(resolve => setTimeout(resolve, 290));
-            await renderImpactState();
+            const data = await renderImpactState();
             if (!gameOver) hitEffect(enemy);
-            floatText(flaming ? "-25 🔥" : "-15", enemy);
+            floatText(`-${Math.max(0, enemyHealthBefore - data.enemy_hp)}${flaming ? " 🔥" : ""}`, enemy);
             if (flaming) { addSlash(); burst(pointFor(enemy, .3, .5).x, pointFor(enemy, .3, .5).y, "fire", 22); }
             await new Promise(resolve => setTimeout(resolve, 280));
             player.classList.remove("attacking");
@@ -592,11 +601,11 @@
           await new Promise(resolve => setTimeout(resolve, 260));
           enemy.classList.remove("enemy-windup"); enemy.classList.add("enemy-slam");
           await new Promise(resolve => setTimeout(resolve, 240));
-          await renderImpactState();
+          const data = await renderImpactState();
           if (!gameOver) hitEffect(player, true);
           if (shieldWasActive) {
-            const p = pointFor(player, .25, .55); burst(p.x, p.y, "spark", 18); floatText("-5 🛡️ BLOCKED", player, true);
-          } else floatText("-20", player);
+            const p = pointFor(player, .25, .55); burst(p.x, p.y, "spark", 18); floatText(`-${Math.max(0, playerHealthBefore - data.player_hp)} 🛡️ BLOCKED`, player, true);
+          } else floatText(`-${Math.max(0, playerHealthBefore - data.player_hp)}`, player);
           await new Promise(resolve => setTimeout(resolve, 260));
           enemy.classList.remove("enemy-slam");
         }
