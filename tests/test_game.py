@@ -10,6 +10,14 @@ from src.character_factory import (
 )
 from src.characters import Archer, CharacterObserver, Knight, Rogue, Troll
 from src.decorators import MagicAuraDecorator, ShieldDecorator
+from src.engine import GameEngine
+from src.patterns.adapter import (
+    ExternalTelemetrySink,
+    LegacySiegeCannon,
+    TelemetryObserverAdapter,
+    WeaponAdapter,
+)
+from src.patterns.command import WeaponComboTracker
 from src.weapons import (
     BowAndArrowBehavior,
     ClubBehavior,
@@ -218,6 +226,107 @@ class TestGameAPI(unittest.TestCase):
 
     def test_root_endpoint_renders_game_page(self):
         self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_two_hit_combo_and_weapon_switch_isolation(self):
+        first = self.client.post("/api/attack", json={}).get_json()
+        self.assertEqual(first["combo_streak"], 1)
+        self.assertFalse(first["last_is_critical"])
+
+        self.client.post("/api/weapon", json={"weapon": "bow"})
+        switched_attack = self.client.post("/api/attack", json={}).get_json()
+        self.assertEqual(switched_attack["combo_streak"], 1)
+        self.assertFalse(switched_attack["last_is_critical"])
+
+        self.client.post("/api/weapon", json={"weapon": "sword"})
+        isolated_attack = self.client.post("/api/attack", json={}).get_json()
+        self.assertEqual(isolated_attack["combo_streak"], 1)
+        self.assertFalse(isolated_attack["last_is_critical"])
+        critical = self.client.post("/api/attack", json={}).get_json()
+        self.assertTrue(critical["last_is_critical"])
+        self.assertIn("CRITICAL HIT", critical["log"])
+        self.assertEqual(critical["combo_streak"], 0)
+
+    def test_undo_restores_equipment_decorator_and_game_over(self):
+        self.client.post("/api/weapon", json={"weapon": "cannon"})
+        self.client.post("/api/decorate", json={"buff": "aura"})
+        without_aura = self.client.post("/api/undo", json={}).get_json()
+        self.assertFalse(without_aura["has_aura"])
+        restored_weapon = self.client.post("/api/undo", json={}).get_json()
+        self.assertEqual(restored_weapon["weapon"], "sword")
+
+        self.engine.enemy.health = 1
+        victory = self.client.post("/api/attack", json={}).get_json()
+        self.assertTrue(victory["game_over"])
+        restored = self.client.post("/api/undo", json={}).get_json()
+        self.assertEqual((restored["enemy_hp"], restored["game_over"]), (1, False))
+        redone = self.client.post("/api/redo", json={}).get_json()
+        self.assertTrue(redone["game_over"])
+
+    def test_decorator_removal_is_order_independent_and_undoable(self):
+        self.client.post("/api/decorate", json={"buff": "aura"})
+        self.client.post("/api/decorate", json={"buff": "shield"})
+        removed = self.client.post("/api/decorate", json={"buff": "aura", "remove": True}).get_json()
+        self.assertFalse(removed["has_aura"])
+        self.assertTrue(removed["has_shield"])
+        restored = self.client.post("/api/undo", json={}).get_json()
+        self.assertTrue(restored["has_aura"])
+        self.assertTrue(restored["has_shield"])
+
+    def test_undo_restores_shield_durability_and_broken_state(self):
+        self.client.post("/api/decorate", json={"buff": "shield"})
+        self.client.post("/api/enemy_attack", json={})
+        self.client.post("/api/enemy_attack", json={})
+        broken = self.client.post("/api/enemy_attack", json={}).get_json()
+        self.assertTrue(broken["shield_broken_now"])
+        restored = self.client.post("/api/undo", json={}).get_json()
+        self.assertTrue(restored["has_shield"])
+        self.assertEqual(restored["shield_hits_left"], 1)
+        self.assertFalse(restored["shield_broken_now"])
+
+    def test_adapted_cannon_and_telemetry_are_connected_end_to_end(self):
+        data = self.client.post("/api/weapon", json={"weapon": "cannon"}).get_json()
+        self.assertEqual(data["weapon"], "cannon")
+        attack = self.client.post("/api/attack", json={}).get_json()
+        self.assertEqual(attack["enemy_hp"], 100)
+        self.assertTrue(any("Grag the Troll HP -> 100" in event for event in attack["telemetry_events"]))
+        self.assertEqual(self.engine.telemetry_sink.ingested_events[-1][1], 100)
+
+
+class TestCommandsAndAdapters(unittest.TestCase):
+    def test_combo_tracker_normalizes_weapon_keys_and_resets_streak(self):
+        tracker = WeaponComboTracker()
+        self.assertFalse(tracker.record_attack(" Ashen Siege Cannon "))
+        self.assertTrue(tracker.record_attack("ashen siege cannon"))
+        self.assertEqual(tracker.combo_streak, 0)
+        self.assertFalse(tracker.record_attack("sword"))
+        self.assertEqual(tracker.combo_streak, 1)
+
+    def test_weapon_adapter_obeys_strategy_contract(self):
+        adapter = WeaponAdapter(LegacySiegeCannon())
+        self.assertEqual(adapter.name, "Ashen Siege Cannon")
+        self.assertEqual(adapter.base_damage, 30)
+        self.assertEqual(adapter.calculate_damage(10), 28)
+        self.assertIn("fired", adapter.use_weapon())
+
+    def test_telemetry_observer_adapter_ingests_and_formats_events(self):
+        sink = ExternalTelemetrySink()
+        observer = TelemetryObserverAdapter(sink)
+        observer.update("Arthur", 20)
+        self.assertEqual(sink.ingested_events, [("Arthur", 20, "critical")])
+        self.assertIn("TELEMETRY CRITICAL", observer.events[0])
+
+    def test_new_command_clears_redo_history(self):
+        engine = GameEngine()
+        engine.player_attack()
+        self.assertIsNotNone(engine.command_invoker.undo_last())
+        engine.switch_weapon("bow")
+        self.assertEqual(engine.command_invoker.redo_stack, [])
+
+    def test_command_history_summary_is_serializable(self):
+        engine = GameEngine()
+        engine.player_attack()
+        self.assertEqual(engine.get_status()["history_count"], 1)
+        self.assertEqual(engine.command_invoker.history_summary()[0]["action"], "attack")
 
 
 if __name__ == "__main__":

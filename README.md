@@ -27,7 +27,7 @@
 
 ## Proje Özeti
 
-Bu proje, bir RPG oyunundaki karakter oluşturma, silah değiştirme, güçlendirme ve can takibi problemlerini modüler bir Python motoru üzerinden ele alır. Factory Method, Strategy, Decorator ve Observer kalıpları; MVC düzeniyle Flask web uygulamasına bağlanır. Oyun kuralları yalnızca Python tarafında (`src/` ve `app.py`) çalışır; [`templates/index.html`](templates/index.html) sunum, animasyon ve kullanıcı etkileşiminden sorumlu **View** katmanıdır.
+Bu proje, bir RPG oyunundaki karakter oluşturma, silah değiştirme, güçlendirme, can takibi ve geri alınabilir savaş eylemlerini modüler bir Python motoru üzerinden ele alır. Factory Method, Strategy, Decorator, Observer, Command ve Adapter kalıpları; MVC düzeniyle Flask web uygulamasına bağlanır. Oyun kuralları yalnızca Python tarafında (`src/` ve `app.py`) çalışır; [`templates/index.html`](templates/index.html) sunum, animasyon ve kullanıcı etkileşiminden sorumlu **View** katmanıdır.
 
 ## Kalıp Haritası
 
@@ -37,6 +37,8 @@ Bu proje, bir RPG oyunundaki karakter oluşturma, silah değiştirme, güçlendi
 | Davranışsal (Behavioral) | **Strategy** | `WeaponBehavior`, `SwordBehavior`, `KnifeBehavior`, `BowAndArrowBehavior` | [`src/weapons.py`](src/weapons.py) | Silah davranışlarını kapsüller ve çalışma zamanında `set_weapon()` ile değiştirmeyi sağlar. |
 | Yapısal (Structural) | **Decorator** | `CharacterDecorator`, `ShieldDecorator`, `MagicAuraDecorator` | [`src/decorators.py`](src/decorators.py) | Karakteri değiştirmeden dayanıklılık ve saldırı güçlendirmelerini dinamik olarak sarar. |
 | Davranışsal (Behavioral) | **Observer** | `CharacterObserver`, `HealthHUD`, `WebHealthHUD` | [`src/characters.py`](src/characters.py), [`src/main.py`](src/main.py), [`app.py`](app.py) | HP değişikliklerini CLI ve web HUD gözlemcilerine bildirir. |
+| Davranışsal (Behavioral) | **Command** | `Command`, `AttackCommand`, `EquipWeaponCommand`, `ApplyDecoratorCommand`, `CommandInvoker`, `WeaponComboTracker` | [`src/patterns/command.py`](src/patterns/command.py), [`src/engine.py`](src/engine.py) | Saldırıları, ekipman ve güçlendirmeleri geri alınabilir biçimde kaydeder; aynı silahla art arda iki vuruş kritik hasar verir. |
+| Yapısal (Structural) | **Adapter** | `LegacySiegeCannon`, `WeaponAdapter`, `ExternalTelemetrySink`, `TelemetryObserverAdapter` | [`src/patterns/adapter.py`](src/patterns/adapter.py) | Eski topçu API'sini Strategy silah sözleşmesine ve harici telemetriyi Observer sözleşmesine uyarlar. |
 | Mimari (Compound) | **MVC** | Model: `src/`; Controller: `GameEngine`, `app.py`; View: `templates/index.html` | [`src/engine.py`](src/engine.py), [`app.py`](app.py), [`templates/index.html`](templates/index.html) | Oyun modelini ve kurallarını HTTP kontrol akışından ve arayüz sunumundan ayırır. |
 
 Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla açıkça tanımlanmıştır.
@@ -65,6 +67,18 @@ Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla a
 <summary><strong>Observer</strong> — HP değişikliği bildirimi</summary>
 
 `CharacterObserver`, güncelleme sözleşmesini tanımlar. `HealthHUD` CLI çıktısını, `WebHealthHUD` ise Flask arayüzündeki canlı HUD olay günlüğünü günceller.
+</details>
+
+<details>
+<summary><strong>Command</strong> — Savaş geçmişi ve geri alma</summary>
+
+`CommandInvoker`, saldırı, silah değiştirme ve dekoratör işlemlerinin önceki/sonraki durumlarını saklar. `/api/undo` ve `/api/redo` bu durumları deterministik olarak geri yükler; `WeaponComboTracker` aynı silahla art arda ikinci vuruşu kritik hasara dönüştürür.
+</details>
+
+<details>
+<summary><strong>Adapter</strong> — Eski silah ve telemetri API'leri</summary>
+
+`WeaponAdapter`, uyumsuz `LegacySiegeCannon` API'sini `WeaponBehavior` sözleşmesine; `TelemetryObserverAdapter` ise harici telemetri girişini `CharacterObserver` sözleşmesine dönüştürür.
 </details>
 
 ## Mimari Diyagram
@@ -191,6 +205,10 @@ classDiagram
 │   ├── decorators.py
 │   ├── engine.py
 │   ├── main.py
+│   ├── patterns/
+│   │   ├── __init__.py
+│   │   ├── adapter.py
+│   │   └── command.py
 │   └── weapons.py
 ├── templates/
 │   └── index.html
@@ -228,7 +246,7 @@ python -m src.main
 
 ## Testler
 
-Proje, Factory Method doğrulama/seviye ölçekleme, dört fabrika, Observer koruma, Strategy, Decorator, kalkan kırılması ve Flask MVC entegrasyon akışlarını kapsayan **33 deterministik unit test** içerir.
+Proje, Factory Method doğrulama/seviye ölçekleme, Strategy, Decorator, Observer, Command undo/redo, Adapter ve Flask MVC entegrasyon akışlarını kapsayan deterministik unit testler içerir.
 
 ```bash
 python -m unittest discover -s tests

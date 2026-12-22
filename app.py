@@ -28,7 +28,9 @@ def create_app() -> Flask:
     @application.route("/api/decorate", methods=["POST"])
     def api_decorate():
         data = request.get_json(silent=True) or {}
-        return jsonify(application.config["GAME_ENGINE"].apply_decorator(data.get("buff", "")))
+        return jsonify(application.config["GAME_ENGINE"].apply_decorator(
+            data.get("buff", ""), remove=data.get("remove", False)
+        ))
 
     @application.route("/api/enemy_attack", methods=["POST"])
     def api_enemy_attack():
@@ -45,6 +47,14 @@ def create_app() -> Flask:
     @application.route("/api/reset", methods=["POST"])
     def api_reset():
         return jsonify(application.config["GAME_ENGINE"].reset())
+
+    @application.route("/api/undo", methods=["POST"])
+    def api_undo():
+        return jsonify(application.config["GAME_ENGINE"].undo())
+
+    @application.route("/api/redo", methods=["POST"])
+    def api_redo():
+        return jsonify(application.config["GAME_ENGINE"].redo())
 
     return application
 

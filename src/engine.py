@@ -1,10 +1,28 @@
+"""Game engine coordinating combat, GoF patterns, and reversible commands."""
+
+from __future__ import annotations
+
+from typing import Any
+
 from src.character_factory import CharacterFactoryRegistry, TrollFactory
 from src.characters import CharacterComponent, CharacterObserver
 from src.decorators import CharacterDecorator, MagicAuraDecorator, ShieldDecorator
+from src.patterns.adapter import ExternalTelemetrySink, TelemetryObserverAdapter, WeaponAdapter
+from src.patterns.command import (
+    ApplyDecoratorCommand,
+    AttackCommand,
+    CommandInvoker,
+    CommandResult,
+    EquipWeaponCommand,
+    StateCommand,
+    WeaponComboTracker,
+)
 from src.weapons import BowAndArrowBehavior, KnifeBehavior, SwordBehavior
 
 
 class WebHealthHUD(CharacterObserver):
+    """Observer that buffers health events for the web HUD."""
+
     def __init__(self) -> None:
         self.events: list[str] = []
 
@@ -18,19 +36,31 @@ class WebHealthHUD(CharacterObserver):
 
 
 class GameEngine:
+    """Own the game model and apply all domain state transitions."""
+
     def __init__(self) -> None:
         self.registry = CharacterFactoryRegistry()
         self.player: CharacterComponent
         self.enemy: CharacterComponent
         self.hud: WebHealthHUD
+        self.telemetry_sink = ExternalTelemetrySink()
+        self.telemetry = TelemetryObserverAdapter(self.telemetry_sink)
+        self.command_invoker = CommandInvoker()
+        self.combo_tracker = WeaponComboTracker()
+        self.last_is_critical = False
         self.shield_broken_now = False
         self._spawn_initial_characters()
 
     def _spawn_initial_characters(self) -> None:
         self.hud = WebHealthHUD()
-        self.player = self.registry.get_factory("knight").spawn_character("Arthur", observers=[self.hud])
-        self.enemy = TrollFactory().spawn_character("Grag the Troll", observers=[self.hud])
+        self.telemetry.events.clear()
+        self.telemetry_sink.ingested_events.clear()
+        observers = [self.hud, self.telemetry]
+        self.player = self.registry.get_factory("knight").spawn_character("Arthur", observers=observers)
+        self.enemy = TrollFactory().spawn_character("Grag the Troll", observers=observers)
         self.shield_broken_now = False
+        self.combo_tracker.reset()
+        self.last_is_critical = False
 
     def _find_decorator(self, character: CharacterComponent, decorator_type: type) -> CharacterDecorator | None:
         layer = character
@@ -43,6 +73,68 @@ class GameEngine:
     def _game_is_over(self) -> bool:
         return not self.player.is_alive or not self.enemy.is_alive
 
+    @staticmethod
+    def _weapon_key(character: CharacterComponent) -> str:
+        return character.weapon.name
+
+    def _character_snapshot(self, character: CharacterComponent) -> list[tuple[Any, dict[str, Any]]]:
+        nodes: list[tuple[Any, dict[str, Any]]] = []
+        layer = character
+        while isinstance(layer, CharacterDecorator):
+            values = dict(layer.__dict__)
+            if "_remaining_hits" in values:
+                values["_remaining_hits"] = layer._remaining_hits
+            nodes.append((layer, values))
+            layer = layer._character
+        values = dict(layer.__dict__)
+        values["_observers"] = list(layer.observers)
+        weapon = layer.weapon
+        if hasattr(weapon, "__dict__"):
+            values["_weapon_state"] = dict(weapon.__dict__)
+        nodes.append((layer, values))
+        return nodes
+
+    def snapshot_state(self) -> dict[str, Any]:
+        """Capture model, decorator, combo, and observer state for command rollback."""
+        telemetry_events = list(self.telemetry.events)
+        ingested = list(self.telemetry_sink.ingested_events)
+        return {
+            "player": self.player,
+            "enemy": self.enemy,
+            "player_nodes": self._character_snapshot(self.player),
+            "enemy_nodes": self._character_snapshot(self.enemy),
+            "hud_events": list(self.hud.events),
+            "telemetry_events": telemetry_events,
+            "telemetry_ingested": ingested,
+            "shield_broken_now": self.shield_broken_now,
+            "combo": self.combo_tracker.snapshot(),
+            "last_is_critical": self.last_is_critical,
+        }
+
+    @staticmethod
+    def _restore_nodes(nodes: list[tuple[Any, dict[str, Any]]]) -> None:
+        for node, values in nodes:
+            restored = dict(values)
+            weapon_state = restored.pop("_weapon_state", None)
+            node.__dict__.clear()
+            node.__dict__.update(restored)
+            if weapon_state is not None:
+                node.weapon.__dict__.clear()
+                node.weapon.__dict__.update(weapon_state)
+
+    def restore_state(self, snapshot: dict[str, Any]) -> None:
+        """Restore a previously captured exact state, including wrapper identities."""
+        self.player = snapshot["player"]
+        self.enemy = snapshot["enemy"]
+        self._restore_nodes(snapshot["player_nodes"])
+        self._restore_nodes(snapshot["enemy_nodes"])
+        self.hud.events[:] = snapshot["hud_events"]
+        self.telemetry.events[:] = snapshot["telemetry_events"]
+        self.telemetry_sink.ingested_events[:] = snapshot["telemetry_ingested"]
+        self.shield_broken_now = snapshot["shield_broken_now"]
+        self.combo_tracker.restore(snapshot["combo"])
+        self.last_is_critical = snapshot["last_is_critical"]
+
     def get_status(self, log_message: str = "", pattern_used: str = "") -> dict:
         player_hp = self.player.health
         enemy_hp = self.enemy.health
@@ -53,6 +145,7 @@ class GameEngine:
             "Knife": "knife",
             "Bow & Arrow": "bow",
             "Heavy Club": "club",
+            "Ashen Siege Cannon": "cannon",
         }
         status = {
             "player_name": self.player.name,
@@ -76,19 +169,44 @@ class GameEngine:
             "hero_role": self.player.role,
             "available_heroes": self.registry.available_heroes(),
             "attack_damage": self.player.preview_attack_damage(self.enemy.armor),
+            "combo_streak": self.combo_tracker.combo_streak,
+            "combo_threshold": self.combo_tracker.threshold,
+            "last_is_critical": self.last_is_critical,
+            "can_undo": bool(self.command_invoker.undo_stack),
+            "can_redo": bool(self.command_invoker.redo_stack),
+            "history_count": len(self.command_invoker.undo_stack),
+            "command_log": self.command_invoker.history_summary(),
+            "telemetry_events": list(self.telemetry.events),
         }
         self.shield_broken_now = False
         return status
 
+    def _execute_player_attack(self) -> CommandResult:
+        weapon_key = self._weapon_key(self.player)
+        is_critical = self.combo_tracker.record_attack(weapon_key)
+        damage = self.player.get_attack_damage(self.enemy.armor)
+        if is_critical:
+            damage = max(1, round(damage * 1.75))
+        self.enemy.take_damage(damage)
+        self.last_is_critical = is_critical
+        message = self.player.perform_attack()
+        if is_critical:
+            message += " CRITICAL HIT!"
+        return CommandResult(
+            "attack",
+            message,
+            is_critical,
+            {"damage": damage, "weapon_key": WeaponComboTracker.normalize_key(weapon_key)},
+        )
+
     def player_attack(self) -> dict:
         if self._game_is_over():
             return self.get_status()
-        result = self.player.attack(self.enemy)
-        return self.get_status(result.message, "Strategy + Decorator + Observer")
+        command = AttackCommand(self, self._execute_player_attack)
+        result = self.command_invoker.execute_command(command)
+        return self.get_status(result.message, "Command + Strategy + Decorator + Observer")
 
-    def enemy_attack(self) -> dict:
-        if self._game_is_over():
-            return self.get_status()
+    def _execute_enemy_attack(self) -> CommandResult:
         result = self.enemy.attack(self.player)
         shield = self._find_decorator(self.player, ShieldDecorator)
         message = f"{self.enemy.name} counter-attacks: {result.message}"
@@ -96,37 +214,88 @@ class GameEngine:
             self.shield_broken_now = True
             self.player = self.player.unwrap_decorator(ShieldDecorator)
             message += " Iron Shield shattered."
-        return self.get_status(message, "Decorator + Observer")
+        return CommandResult("enemy_attack", message, metadata={"damage": result.damage_dealt})
+
+    def enemy_attack(self) -> dict:
+        if self._game_is_over():
+            return self.get_status()
+        result = self.command_invoker.execute_command(AttackCommand(self, self._execute_enemy_attack, "enemy_attack"))
+        return self.get_status(result.message, "Command + Decorator + Observer")
 
     def switch_weapon(self, weapon_name: str) -> dict:
         weapons = {
             "sword": SwordBehavior,
             "knife": KnifeBehavior,
             "bow": BowAndArrowBehavior,
+            "cannon": WeaponAdapter,
+            "adapted_cannon": WeaponAdapter,
         }
         weapon_type = weapons.get(weapon_name)
         if weapon_type is None or self._game_is_over():
             return self.get_status("Unknown weapon." if weapon_type is None else "", "")
-        self.player.set_weapon(weapon_type())
-        return self.get_status(f"{self.player.name} switched weapon to {weapon_name.upper()}!", "Strategy")
 
-    def apply_decorator(self, buff: str) -> dict:
+        def equip() -> CommandResult:
+            self.player.set_weapon(weapon_type())
+            self.combo_tracker.reset()
+            self.last_is_critical = False
+            return CommandResult("equip_weapon", f"{self.player.name} switched weapon to {weapon_name.upper()}!")
+
+        result = self.command_invoker.execute_command(EquipWeaponCommand(self, equip, weapon_name))
+        return self.get_status(result.message, "Command + Strategy + Adapter")
+
+    def apply_decorator(self, buff: str, remove: bool = False) -> dict:
         if self._game_is_over():
             return self.get_status()
-        if buff == "shield" and not self.player.has_decorator(ShieldDecorator):
-            self.player = ShieldDecorator(self.player)
-            return self.get_status("Equipped Iron Shield (3 hits, caps damage at 5)!", "Decorator")
-        if buff == "aura" and not self.player.has_decorator(MagicAuraDecorator):
-            self.player = MagicAuraDecorator(self.player)
-            return self.get_status("Activated Flaming Magic Aura (+10 Fire Damage)!", "Decorator")
-        return self.get_status("Buff already active!", "Decorator")
+        decorators = {"shield": ShieldDecorator, "aura": MagicAuraDecorator}
+        decorator_type = decorators.get(buff)
+        if decorator_type is None:
+            return self.get_status("Buff already active!", "Decorator")
+        active = self.player.has_decorator(decorator_type)
+        if remove and not active:
+            return self.get_status("Buff not active!", "Decorator")
+        if not remove and active:
+            return self.get_status("Buff already active!", "Decorator")
+
+        def apply() -> CommandResult:
+            if remove:
+                self.player = self.player.unwrap_decorator(decorator_type)
+                return CommandResult("remove_decorator", f"Removed {buff}.", metadata={"decorator": buff})
+            self.player = decorator_type(self.player)
+            return CommandResult("apply_decorator", f"Applied {buff}.", metadata={"decorator": buff})
+
+        result = self.command_invoker.execute_command(ApplyDecoratorCommand(self, apply, buff))
+        if remove:
+            message = f"Removed {buff}."
+        else:
+            message = (
+                "Equipped Iron Shield (3 hits, caps damage at 5)!"
+                if buff == "shield"
+                else "Activated Flaming Magic Aura (+10 Fire Damage)!"
+            )
+        return self.get_status(message, "Command + Decorator")
 
     def switch_character(self, role: str) -> dict:
         if self._game_is_over():
             return self.get_status()
-        self.player = self.registry.switch_character(self.player, role)
-        return self.get_status(f"Switched hero class to {role.lower()}.", "Factory Method")
+
+        def switch() -> CommandResult:
+            self.player = self.registry.switch_character(self.player, role)
+            self.combo_tracker.reset()
+            self.last_is_critical = False
+            return CommandResult("switch_character", f"Switched hero class to {role.lower()}.")
+
+        result = self.command_invoker.execute_command(StateCommand(self, "switch_character", switch))
+        return self.get_status(result.message, "Command + Factory Method")
+
+    def undo(self) -> dict:
+        result = self.command_invoker.undo_last()
+        return self.get_status(result.message if result else "Nothing to undo.", "Command")
+
+    def redo(self) -> dict:
+        result = self.command_invoker.redo_last()
+        return self.get_status(result.message if result else "Nothing to redo.", "Command")
 
     def reset(self) -> dict:
+        self.command_invoker.clear()
         self._spawn_initial_characters()
         return self.get_status("New characters spawned via Factories!", "Factory Method")
