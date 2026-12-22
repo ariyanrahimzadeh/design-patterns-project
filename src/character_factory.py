@@ -1,11 +1,23 @@
 from abc import ABC, abstractmethod
 
-from src.characters import Archer, Character, CharacterComponent, CharacterObserver, Knight, Rogue, Troll
+from src.characters import (
+    Archer,
+    Character,
+    CharacterComponent,
+    CharacterObserver,
+    Knight,
+    Ragnar,
+    Rogue,
+    Troll,
+    Valkyrie,
+)
 from src.weapons import (
     BowAndArrowBehavior,
     ClubBehavior,
     KnifeBehavior,
     SwordBehavior,
+    ValkyrieSpearBehavior,
+    WarhammerBehavior,
     WeaponBehavior,
 )
 
@@ -21,6 +33,7 @@ class CharacterFactory(ABC):
 
     def configure_loadout(self, character: Character, level: int) -> CharacterComponent:
         bonus = (level - 1) * 10
+        character.level = level
         character.max_health += bonus
         character.health += bonus
         character.armor += level - 1
@@ -43,7 +56,6 @@ class CharacterFactory(ABC):
         configured = self.configure_loadout(character, level)
         for observer in observers or []:
             configured.register_observer(observer)
-        configured.notify_observers()
         return configured
 
 
@@ -53,6 +65,22 @@ class KnightFactory(CharacterFactory):
 
     def default_weapon(self) -> WeaponBehavior:
         return SwordBehavior()
+
+
+class ValkyrieFactory(CharacterFactory):
+    def create_character(self, name: str) -> Character:
+        return Valkyrie(name)
+
+    def default_weapon(self) -> WeaponBehavior:
+        return ValkyrieSpearBehavior()
+
+
+class RagnarFactory(CharacterFactory):
+    def create_character(self, name: str) -> Character:
+        return Ragnar(name)
+
+    def default_weapon(self) -> WeaponBehavior:
+        return WarhammerBehavior()
 
 
 class ArcherFactory(CharacterFactory):
@@ -83,9 +111,11 @@ class CharacterFactoryRegistry:
     def __init__(self) -> None:
         self._factories = {
             "knight": KnightFactory(),
+            "valkyrie": ValkyrieFactory(),
+            "ragnar": RagnarFactory(),
+            # Retain legacy factory lookup without advertising the old roster.
             "archer": ArcherFactory(),
             "rogue": RogueFactory(),
-            "troll": TrollFactory(),
         }
 
     def get_factory(self, role: str) -> CharacterFactory:
@@ -95,14 +125,19 @@ class CharacterFactoryRegistry:
             raise ValueError(f"Unknown hero role: {role}") from error
 
     def available_heroes(self) -> list[str]:
-        return ["knight", "archer", "rogue"]
+        return ["knight", "valkyrie", "ragnar"]
 
     def switch_character(
         self,
         current: CharacterComponent,
         new_role: str,
-        level: int = 1,
+        level: int | None = None,
     ) -> CharacterComponent:
+        if level is None:
+            base_character = current
+            while hasattr(base_character, "_character"):
+                base_character = base_character._character
+            level = getattr(base_character, "level", 1)
         return self.get_factory(new_role).spawn_character(
             current.name,
             level=level,

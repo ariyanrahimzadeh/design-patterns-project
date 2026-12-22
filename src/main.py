@@ -28,10 +28,14 @@ def main() -> None:
     print("\n--- Arthur takes damage ---")
     buffed_arthur.take_damage(25)
 
-    print("\n--- Runtime hero switch ---")
-    switched_hero = registry.switch_character(buffed_arthur, "archer")
+    print("\n--- Runtime Valkyrie switch ---")
+    switched_hero = registry.switch_character(buffed_arthur, "valkyrie")
     print(switched_hero.describe())
     switched_hero.take_damage(5)
+
+    print("\n--- Runtime Ragnar switch ---")
+    switched_hero = registry.switch_character(switched_hero, "ragnar")
+    print(switched_hero.describe())
 
 
 if __name__ == "__main__":

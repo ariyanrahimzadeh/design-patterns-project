@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import random
 from typing import Any
 
 from src.character_factory import CharacterFactoryRegistry, TrollFactory
-from src.characters import CharacterComponent, CharacterObserver
+from src.characters import CharacterComponent, CharacterObserver, Troll
 from src.decorators import CharacterDecorator, MagicAuraDecorator, ShieldDecorator
 from src.patterns.adapter import ExternalTelemetrySink, TelemetryObserverAdapter, WeaponAdapter
 from src.patterns.command import (
@@ -38,8 +39,9 @@ class WebHealthHUD(CharacterObserver):
 class GameEngine:
     """Own the game model and apply all domain state transitions."""
 
-    def __init__(self) -> None:
+    def __init__(self, rng: random.Random | None = None) -> None:
         self.registry = CharacterFactoryRegistry()
+        self.rng = rng or random.Random()
         self.player: CharacterComponent
         self.enemy: CharacterComponent
         self.hud: WebHealthHUD
@@ -49,6 +51,9 @@ class GameEngine:
         self.combo_tracker = WeaponComboTracker()
         self.last_is_critical = False
         self.shield_broken_now = False
+        self._shield_broken_targets: list[str] = []
+        self._troll_shield_cooldown = 0
+        self.last_ai_action = "waiting"
         self._spawn_initial_characters()
 
     def _spawn_initial_characters(self) -> None:
@@ -59,8 +64,11 @@ class GameEngine:
         self.player = self.registry.get_factory("knight").spawn_character("Arthur", observers=observers)
         self.enemy = TrollFactory().spawn_character("Grag the Troll", observers=observers)
         self.shield_broken_now = False
+        self._shield_broken_targets.clear()
         self.combo_tracker.reset()
         self.last_is_critical = False
+        self._troll_shield_cooldown = 0
+        self.last_ai_action = "waiting"
 
     def _find_decorator(self, character: CharacterComponent, decorator_type: type) -> CharacterDecorator | None:
         layer = character
@@ -76,6 +84,24 @@ class GameEngine:
     @staticmethod
     def _weapon_key(character: CharacterComponent) -> str:
         return character.weapon.name
+
+    @staticmethod
+    def _base_character(character: CharacterComponent) -> CharacterComponent:
+        layer = character
+        while isinstance(layer, CharacterDecorator):
+            layer = layer._character
+        return layer
+
+    def _troll_character(self) -> Troll:
+        enemy = self._base_character(self.enemy)
+        if not isinstance(enemy, Troll):
+            raise TypeError("The game engine enemy must be a Troll.")
+        return enemy
+
+    def _mark_shield_broken(self, target: str) -> None:
+        self.shield_broken_now = True
+        if target not in self._shield_broken_targets:
+            self._shield_broken_targets.append(target)
 
     def _character_snapshot(self, character: CharacterComponent) -> list[tuple[Any, dict[str, Any]]]:
         nodes: list[tuple[Any, dict[str, Any]]] = []
@@ -107,8 +133,12 @@ class GameEngine:
             "telemetry_events": telemetry_events,
             "telemetry_ingested": ingested,
             "shield_broken_now": self.shield_broken_now,
+            "shield_broken_targets": list(self._shield_broken_targets),
             "combo": self.combo_tracker.snapshot(),
             "last_is_critical": self.last_is_critical,
+            "troll_shield_cooldown": self._troll_shield_cooldown,
+            "last_ai_action": self.last_ai_action,
+            "rng_state": self.rng.getstate(),
         }
 
     @staticmethod
@@ -132,8 +162,12 @@ class GameEngine:
         self.telemetry.events[:] = snapshot["telemetry_events"]
         self.telemetry_sink.ingested_events[:] = snapshot["telemetry_ingested"]
         self.shield_broken_now = snapshot["shield_broken_now"]
+        self._shield_broken_targets[:] = snapshot["shield_broken_targets"]
         self.combo_tracker.restore(snapshot["combo"])
         self.last_is_critical = snapshot["last_is_critical"]
+        self._troll_shield_cooldown = snapshot["troll_shield_cooldown"]
+        self.last_ai_action = snapshot["last_ai_action"]
+        self.rng.setstate(snapshot["rng_state"])
 
     def get_status(self, log_message: str = "", pattern_used: str = "") -> dict:
         player_hp = self.player.health
@@ -159,6 +193,8 @@ class GameEngine:
             "has_shield": shield is not None and shield.is_active,
             "shield_hits_left": shield.remaining_hits if shield is not None and shield.is_active else 0,
             "shield_broken_now": self.shield_broken_now,
+            "shield_broken_targets": list(self._shield_broken_targets),
+            "enemy_shield_broken_now": "enemy" in self._shield_broken_targets,
             "has_aura": self.player.has_decorator(MagicAuraDecorator),
             "game_over": outcome is not None,
             "outcome": outcome,
@@ -177,8 +213,18 @@ class GameEngine:
             "history_count": len(self.command_invoker.undo_stack),
             "command_log": self.command_invoker.history_summary(),
             "telemetry_events": list(self.telemetry.events),
+            "enemy_guard_active": self._troll_character().guard_active,
+            "enemy_has_shield": (
+                (enemy_shield := self._find_decorator(self.enemy, ShieldDecorator)) is not None
+                and enemy_shield.is_active
+            ),
+            "enemy_shield_hits_left": (
+                enemy_shield.remaining_hits if enemy_shield is not None and enemy_shield.is_active else 0
+            ),
+            "last_ai_action": self.last_ai_action,
         }
         self.shield_broken_now = False
+        self._shield_broken_targets.clear()
         return status
 
     def _execute_player_attack(self) -> CommandResult:
@@ -188,16 +234,49 @@ class GameEngine:
         if is_critical:
             damage = max(1, round(damage * 1.75))
         self.enemy.take_damage(damage)
+        enemy_shield = self._find_decorator(self.enemy, ShieldDecorator)
+        if enemy_shield is not None and enemy_shield.remaining_hits == 0:
+            self.enemy = self.enemy.unwrap_decorator(ShieldDecorator)
+            self._mark_shield_broken("enemy")
+            self._troll_shield_cooldown = 2
         self.last_is_critical = is_critical
         message = self.player.perform_attack()
         if is_critical:
             message += " CRITICAL HIT!"
+        if self._game_is_over():
+            self.last_ai_action = "none"
+        else:
+            message += f" {self._troll_ai_turn()}"
         return CommandResult(
             "attack",
             message,
             is_critical,
             {"damage": damage, "weapon_key": WeaponComboTracker.normalize_key(weapon_key)},
         )
+
+    def _troll_ai_turn(self) -> str:
+        troll = self._troll_character()
+        troll.guard_active = False
+        if self._troll_shield_cooldown > 0:
+            self._troll_shield_cooldown -= 1
+
+        shield = self._find_decorator(self.enemy, ShieldDecorator)
+        can_raise_shield = (shield is None or not shield.is_active) and self._troll_shield_cooldown == 0
+        actions = ["attack", "guard", "shield"] if can_raise_shield else ["attack", "guard"]
+        weights = [6, 3, 2] if can_raise_shield else [7, 3]
+        action = self.rng.choices(actions, weights=weights, k=1)[0]
+        self.last_ai_action = action
+
+        if action == "attack":
+            message, _ = self._perform_troll_attack()
+            return message
+        if action == "guard":
+            troll.guard_active = True
+            return "The Troll braces behind its guard; the next hit is halved."
+
+        self.enemy = ShieldDecorator(self.enemy)
+        self._troll_shield_cooldown = 2
+        return "The Troll raises a ward (3 hits, damage capped at 5)."
 
     def player_attack(self) -> dict:
         if self._game_is_over():
@@ -206,19 +285,28 @@ class GameEngine:
         result = self.command_invoker.execute_command(command)
         return self.get_status(result.message, "Command + Strategy + Decorator + Observer")
 
-    def _execute_enemy_attack(self) -> CommandResult:
+    def _perform_troll_attack(self) -> tuple[str, int]:
+        troll = self._troll_character()
+        troll.guard_active = False
         result = self.enemy.attack(self.player)
         shield = self._find_decorator(self.player, ShieldDecorator)
         message = f"{self.enemy.name} counter-attacks: {result.message}"
         if shield is not None and shield.remaining_hits == 0:
-            self.shield_broken_now = True
+            self._mark_shield_broken("player")
             self.player = self.player.unwrap_decorator(ShieldDecorator)
             message += " Iron Shield shattered."
-        return CommandResult("enemy_attack", message, metadata={"damage": result.damage_dealt})
+        return message, result.damage_dealt
+
+    def _execute_enemy_attack(self) -> CommandResult:
+        self.last_ai_action = "attack"
+        message, damage = self._perform_troll_attack()
+        return CommandResult("enemy_attack", message, metadata={"damage": damage})
 
     def enemy_attack(self) -> dict:
         if self._game_is_over():
             return self.get_status()
+        if self._troll_shield_cooldown > 0:
+            self._troll_shield_cooldown -= 1
         result = self.command_invoker.execute_command(AttackCommand(self, self._execute_enemy_attack, "enemy_attack"))
         return self.get_status(result.message, "Command + Decorator + Observer")
 

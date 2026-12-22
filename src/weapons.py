@@ -137,3 +137,49 @@ class ClubBehavior(_StandardWeaponBehavior):
 
     def use_weapon(self) -> str:
         return "smashed with a heavy club!"
+
+
+class ValkyrieSpearBehavior(_StandardWeaponBehavior):
+    """Fast spear strategy used by the agile Valkyrie."""
+
+    @property
+    def name(self) -> str:
+        return "Valkyrie Spear"
+
+    @property
+    def attack_type(self) -> str:
+        return "agile melee"
+
+    @property
+    def base_damage(self) -> int:
+        return 16
+
+    @property
+    def armor_penetration(self) -> int:
+        return 4
+
+    def use_weapon(self) -> str:
+        return "drove her spear forward in a swift thrust!"
+
+
+class WarhammerBehavior(_StandardWeaponBehavior):
+    """Heavy weapon strategy used by Ragnar."""
+
+    @property
+    def name(self) -> str:
+        return "Ragnar's Warhammer"
+
+    @property
+    def attack_type(self) -> str:
+        return "heavy melee"
+
+    @property
+    def base_damage(self) -> int:
+        return 21
+
+    @property
+    def armor_penetration(self) -> int:
+        return 2
+
+    def use_weapon(self) -> str:
+        return "brought his warhammer down with crushing force!"

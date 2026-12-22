@@ -130,7 +130,8 @@
     .btn-buff { background: linear-gradient(#8b6932, #594320); }
     .btn-history { background: linear-gradient(#66523b, #3b3024); }
     .btn-reset { background: #343a40; margin-left: auto; }
-    .hero-select { padding: 8px 10px; border: 1px solid #d7b77766; border-radius: 6px; background: #252a2d; color: #f5eee2; font-size: 12px; }
+    .btn-hero { background: linear-gradient(#46505a, #283037); }
+    .btn-hero.selected { border-color: #e4c990; box-shadow: 0 0 9px #d7b77777; }
     .log-box { margin-top: 12px; border-radius: 8px; padding: 11px 14px; height: 130px; overflow-y: auto; font: 12px/1.6 Consolas, monospace; color: #d7d0c4; }
     .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; color: #171410; background: #d7b777; font-weight: bold; margin-right: 6px; font-size: 10px; }
     .hud-log { color: #a8c98e; }
@@ -139,6 +140,9 @@
     .shield-status { margin-top: 5px; font-size: 11px; color: #adc8d5; letter-spacing: .03em; }
     .history-status { margin-top: 10px; color: #c7b998; font: 12px Consolas, monospace; }
     .critical-text { color: #ffd36f; font-size: 25px; text-shadow: 0 0 10px #f30, 0 0 24px #ff6b16; }
+    .ai-badge { display: inline-block; margin-left: 6px; padding: 2px 5px; border: 1px solid #bd554b; border-radius: 4px; color: #ffd2b4; font: 700 9px Consolas, monospace; letter-spacing: .08em; vertical-align: 2px; }
+    .ai-status { margin-top: 5px; color: #c7b998; font: 11px Consolas, monospace; }
+    .ai-status .guarding { color: #ffd36f; font-weight: bold; }
     .end-overlay {
       position: absolute; z-index: 10; inset: 0; display: grid; place-items: center;
       padding: 20px; background: radial-gradient(ellipse, #080a0de8, #090c10c9 72%, #080a10b8);
@@ -199,7 +203,7 @@
     <div class="ground"></div>
     <div class="hud">
       <div class="bar-box"><div class="bar-label"><span id="player-name">Arthur</span><span id="player-hp-text">100 / 100 HP</span></div><div class="bar-bg"><div id="player-bar" class="bar-fill"></div></div><div id="shield-status" class="shield-status">🛡️ Shield: inactive</div></div>
-      <div class="bar-box"><div class="bar-label"><span id="enemy-name">Grag the Troll</span><span id="enemy-hp-text">150 / 150 HP</span></div><div class="bar-bg"><div id="enemy-bar" class="bar-fill"></div></div></div>
+      <div class="bar-box"><div class="bar-label"><span><span id="enemy-name">Grag the Troll</span><span class="ai-badge">AUTO AI</span></span><span id="enemy-hp-text">150 / 150 HP</span></div><div class="bar-bg"><div id="enemy-bar" class="bar-fill"></div></div><div class="ai-status"><span id="enemy-guard-status">No guard</span> · <span id="enemy-shield-status">Ward: inactive</span><br><span>Last move: <span id="last-ai-action">waiting</span></span></div></div>
     </div>
 
     <div id="arthur" class="fighter">
@@ -307,17 +311,15 @@
     <div class="desc" id="player-desc">Loading character...</div>
     <div class="controls">
       <button class="btn-attack action-button" onclick="doAction('/api/attack', {}, 'player-attack')">⚔️ Attack</button>
-      <button class="btn-enemy action-button" onclick="doAction('/api/enemy_attack', {}, 'enemy-attack')">💥 Troll Attacks</button>
       <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'sword'})">🗡️ Sword</button>
       <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'knife'})">🔪 Knife</button>
       <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'bow'})">🏹 Bow</button>
       <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'cannon'})">💣 Siege Cannon</button>
       <button id="btn-undo" class="btn-history action-button" onclick="doAction('/api/undo', {})">↶ Undo</button>
       <button id="btn-redo" class="btn-history action-button" onclick="doAction('/api/redo', {})">↷ Redo</button>
-      <label for="hero-class" class="subtitle" style="align-self:center;margin:0">Hero Class</label>
-      <select id="hero-class" class="hero-select action-button" aria-label="Hero Class" onchange="doAction('/api/switch_character', {role:this.value})">
-        <option value="knight">Knight</option><option value="archer">Archer</option><option value="rogue">Rogue</option>
-      </select>
+      <button class="btn-hero action-button" data-hero-role="knight" onclick="doAction('/api/switch_character', {role:'knight'})">Knight</button>
+      <button class="btn-hero action-button" data-hero-role="valkyrie" onclick="doAction('/api/switch_character', {role:'valkyrie'})">Valkyrie</button>
+      <button class="btn-hero action-button" data-hero-role="ragnar" onclick="doAction('/api/switch_character', {role:'ragnar'})">Ragnar</button>
       <button id="btn-shield" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'shield'})">🛡️ Iron Shield</button>
       <button id="btn-aura" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'aura'})">🔥 Magic Aura</button>
       <button class="btn-reset action-button reset-button" onclick="doAction('/api/reset', {})">🔄 Reset</button>
@@ -483,8 +485,9 @@
       label.style.left = `${p.x}px`; label.style.top = `${p.y}px`; arena.appendChild(label);
       setTimeout(() => label.remove(), 950);
     }
-    function shieldBreakEffect() {
-      const p = pointFor(document.getElementById("arthur"), .25, .53);
+    function shieldBreakEffect(target = "player") {
+      const element = document.getElementById(target === "enemy" ? "troll" : "arthur");
+      const p = pointFor(element, target === "enemy" ? .42 : .25, .53);
       for (let i = 0; i < 32; i++) {
         const angle = Math.random() * Math.PI * 2, speed = 65 + Math.random() * 175;
         addParticle(p.x, p.y, {
@@ -492,7 +495,7 @@
           life: 480 + Math.random() * 420, size: 4 + Math.random() * 6
         });
       }
-      floatText("SHIELD BROKEN!", document.getElementById("arthur"), true);
+      floatText(target === "enemy" ? "TROLL SHIELD BROKEN!" : "SHIELD BROKEN!", element, true);
     }
     function render(data) {
       const wasGameOver = gameOver;
@@ -509,7 +512,9 @@
       document.getElementById("enemy-name").textContent = data.enemy_name;
       document.getElementById("enemy-hp-text").textContent = `${data.enemy_hp} / ${data.enemy_max_hp} HP`;
       document.getElementById("enemy-bar").style.width = `${Math.max(0, (data.enemy_hp / data.enemy_max_hp) * 100)}%`;
-      document.getElementById("hero-class").value = data.hero_role;
+      document.querySelectorAll("[data-hero-role]").forEach(button => {
+        button.classList.toggle("selected", button.dataset.heroRole === data.hero_role);
+      });
       currentWeapon = data.weapon;
       document.getElementById("weapon-svg").innerHTML = weaponSVGs[data.weapon] || weaponSVGs.sword;
       const arthur = document.getElementById("arthur");
@@ -522,6 +527,12 @@
       document.getElementById("shield-status").textContent = data.has_shield
         ? `🛡️ Shield: ${data.shield_hits_left}/3 hits remaining`
         : "🛡️ Shield: inactive";
+      document.getElementById("enemy-guard-status").textContent = data.enemy_guard_active ? "GUARDING · next hit halved" : "No guard";
+      document.getElementById("enemy-guard-status").classList.toggle("guarding", data.enemy_guard_active);
+      document.getElementById("enemy-shield-status").textContent = data.enemy_has_shield
+        ? `Ward: ${data.enemy_shield_hits_left}/3 hits`
+        : "Ward: inactive";
+      document.getElementById("last-ai-action").textContent = data.last_ai_action.toUpperCase();
       document.getElementById("btn-aura").disabled = data.has_aura;
       document.getElementById("combo-status").textContent = `Combo: ${data.combo_streak}/${data.combo_threshold}`;
       document.getElementById("history-count").textContent = `Commands: ${data.history_count}`;
@@ -548,7 +559,7 @@
       }
       if (data.log) addLog(data.log, data.pattern);
       (data.hud_events || []).forEach(ev => addLog(ev, "", true));
-      if (data.shield_broken_now === true) shieldBreakEffect();
+      (data.shield_broken_targets || (data.shield_broken_now ? ["player"] : [])).forEach(shieldBreakEffect);
       if (criticalStarted) floatText("CRITICAL HIT!", document.getElementById("troll"));
       setBusy(actionBusy);
     }
@@ -627,6 +638,16 @@
           } else floatText(`-${Math.max(0, playerHealthBefore - data.player_hp)}`, player);
           await new Promise(resolve => setTimeout(resolve, 260));
           enemy.classList.remove("enemy-slam");
+        }
+        if (anim === "player-attack" && latestStatus && latestStatus.last_ai_action === "attack") {
+          enemy.classList.add("enemy-windup");
+          await new Promise(resolve => setTimeout(resolve, 150));
+          enemy.classList.remove("enemy-windup"); enemy.classList.add("enemy-slam");
+          await new Promise(resolve => setTimeout(resolve, 300));
+          enemy.classList.remove("enemy-slam");
+          if (!gameOver) hitEffect(player, true);
+          const damage = Math.max(0, playerHealthBefore - latestStatus.player_hp);
+          floatText(shieldWasActive ? `-${damage} 🛡️ BLOCKED` : `-${damage}`, player, shieldWasActive);
         }
         if (!renderedAtImpact) await renderImpactState();
         if (anim === "enemy-attack" && shieldWasActive) addLog("Iron Shield caps incoming damage at 5.", "Decorator");

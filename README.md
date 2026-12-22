@@ -7,7 +7,7 @@
 [![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1_Demo-Oyna-2e8b57?style=for-the-badge)](https://design-patterns-project.onrender.com/)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask MVC](https://img.shields.io/badge/Flask-MVC-24292f?style=for-the-badge&logo=flask&logoColor=white)
-![Unit Tests](https://img.shields.io/badge/Unit_Tests-33_Passing-3b8f58?style=for-the-badge)
+![Unit Tests](https://img.shields.io/badge/Unit_Tests-48_Passing-3b8f58?style=for-the-badge)
 
 </div>
 
@@ -33,10 +33,10 @@ Bu proje, bir RPG oyunundaki karakter oluşturma, silah değiştirme, güçlendi
 
 | Kategori | Kalıp | Katılımcı Sınıflar | Dosya | Çözülen Problem |
 |---|---|---|---|---|
-| Yaratımsal (Creational) | **Factory Method** | `CharacterFactory`, `KnightFactory`, `ArcherFactory`, `RogueFactory`, `TrollFactory`, `CharacterFactoryRegistry` | [`src/character_factory.py`](src/character_factory.py) | Seviyeye göre yükleme yapılandırır, kahraman üretimini ve çalışma zamanında sınıf değiştirmeyi yönetir. |
-| Davranışsal (Behavioral) | **Strategy** | `WeaponBehavior`, `SwordBehavior`, `KnifeBehavior`, `BowAndArrowBehavior` | [`src/weapons.py`](src/weapons.py) | Silah davranışlarını kapsüller ve çalışma zamanında `set_weapon()` ile değiştirmeyi sağlar. |
+| Yaratımsal (Creational) | **Factory Method** | `CharacterFactory`, `KnightFactory`, `ValkyrieFactory`, `RagnarFactory`, `TrollFactory`, `CharacterFactoryRegistry` | [`src/character_factory.py`](src/character_factory.py) | Üç kahraman sınıfını seviyeye göre üretir; Troll fabrikası yalnızca düşman içindir. |
+| Davranışsal (Behavioral) | **Strategy** | `WeaponBehavior`, `SwordBehavior`, `ValkyrieSpearBehavior`, `WarhammerBehavior`, `KnifeBehavior`, `BowAndArrowBehavior` | [`src/weapons.py`](src/weapons.py) | Karakter başına bağımsız silah davranışı sağlar ve `set_weapon()` ile değiştirilebilir. |
 | Yapısal (Structural) | **Decorator** | `CharacterDecorator`, `ShieldDecorator`, `MagicAuraDecorator` | [`src/decorators.py`](src/decorators.py) | Karakteri değiştirmeden dayanıklılık ve saldırı güçlendirmelerini dinamik olarak sarar. |
-| Davranışsal (Behavioral) | **Observer** | `CharacterObserver`, `HealthHUD`, `WebHealthHUD` | [`src/characters.py`](src/characters.py), [`src/main.py`](src/main.py), [`app.py`](app.py) | HP değişikliklerini CLI ve web HUD gözlemcilerine bildirir. |
+| Davranışsal (Behavioral) | **Observer** | `CharacterObserver`, `HealthHUD`, `WebHealthHUD` | [`src/characters.py`](src/characters.py), [`src/main.py`](src/main.py), [`src/engine.py`](src/engine.py) | Yalnızca `Character.take_damage()` üzerinden CLI ve web HUD gözlemcilerine HP değişikliğini bildirir. |
 | Davranışsal (Behavioral) | **Command** | `Command`, `AttackCommand`, `EquipWeaponCommand`, `ApplyDecoratorCommand`, `CommandInvoker`, `WeaponComboTracker` | [`src/patterns/command.py`](src/patterns/command.py), [`src/engine.py`](src/engine.py) | Saldırıları, ekipman ve güçlendirmeleri geri alınabilir biçimde kaydeder; aynı silahla art arda iki vuruş kritik hasar verir. |
 | Yapısal (Structural) | **Adapter** | `LegacySiegeCannon`, `WeaponAdapter`, `ExternalTelemetrySink`, `TelemetryObserverAdapter` | [`src/patterns/adapter.py`](src/patterns/adapter.py) | Eski topçu API'sini Strategy silah sözleşmesine ve harici telemetriyi Observer sözleşmesine uyarlar. |
 | Mimari (Compound) | **MVC** | Model: `src/`; Controller: `GameEngine`, `app.py`; View: `templates/index.html` | [`src/engine.py`](src/engine.py), [`app.py`](app.py), [`templates/index.html`](templates/index.html) | Oyun modelini ve kurallarını HTTP kontrol akışından ve arayüz sunumundan ayırır. |
@@ -48,13 +48,13 @@ Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla a
 <details>
 <summary><strong>Factory Method</strong> — Karakter üretimi</summary>
 
-`CharacterFactory` üretim sözleşmesini ve seviye bazlı yükleme adımlarını tanımlar. Dört somut fabrika, uygun başlangıç özellikleriyle karakter üretir; `CharacterFactoryRegistry` kahraman seçimini ve çalışma zamanında sınıf değiştirmeyi sağlar.
+`CharacterFactory` üretim sözleşmesini ve seviye bazlı yükleme adımlarını tanımlar. `KnightFactory`, `ValkyrieFactory` ve `RagnarFactory` oynanabilir kadroyu üretir; `TrollFactory` yalnızca düşman Troll'ü oluşturur. `CharacterFactoryRegistry` isim, seviye ve observer'ları koruyarak kahraman değiştirir.
 </details>
 
 <details>
 <summary><strong>Strategy</strong> — Değiştirilebilir silah davranışı</summary>
 
-`WeaponBehavior` arayüzü ortak saldırı sözleşmesini belirler. `SwordBehavior`, `KnifeBehavior` ve `BowAndArrowBehavior` bu davranışları uygular; karakterin stratejisi çalışma zamanında değiştirilebilir.
+`WeaponBehavior` arayüzü ortak saldırı sözleşmesini belirler. Kılıç, Valkyrie mızrağı, Ragnar savaş çekici, bıçak ve yay davranışları birbirinden bağımsız stratejilerdir; karakterin stratejisi çalışma zamanında değiştirilebilir.
 </details>
 
 <details>
@@ -66,7 +66,13 @@ Soyut sözleşmeler Python'ın `abc.ABC` ve `abc.abstractmethod` araçlarıyla a
 <details>
 <summary><strong>Observer</strong> — HP değişikliği bildirimi</summary>
 
-`CharacterObserver`, güncelleme sözleşmesini tanımlar. `HealthHUD` CLI çıktısını, `WebHealthHUD` ise Flask arayüzündeki canlı HUD olay günlüğünü günceller.
+`CharacterObserver`, güncelleme sözleşmesini tanımlar. `HealthHUD` CLI çıktısını, `WebHealthHUD` ise Flask arayüzündeki canlı HUD olay günlüğünü günceller; observer bildirimleri yalnızca `Character.take_damage()` içindeki `_notify_observers()` çağrısından geçer.
+</details>
+
+<details>
+<summary><strong>Troll AI</strong> — Otomatik savaş turu</summary>
+
+Her geçerli oyuncu saldırısından sonra Troll, en yüksek ağırlıklı saldırı, tek vuruşluk guard veya cooldown'lı üç vuruşluk kalkan hamlelerinden tam birini seçer. `GameEngine(rng=Random(seed))` deterministik test ve tekrar oynatma sağlar; Command undo/redo Troll guard'ını, kalkan katmanını ve RNG durumunu da geri yükler.
 </details>
 
 <details>
@@ -93,10 +99,14 @@ classDiagram
     class KnifeBehavior
     class BowAndArrowBehavior
     class ClubBehavior
+    class ValkyrieSpearBehavior
+    class WarhammerBehavior
     WeaponBehavior <|.. SwordBehavior
     WeaponBehavior <|.. KnifeBehavior
     WeaponBehavior <|.. BowAndArrowBehavior
     WeaponBehavior <|.. ClubBehavior
+    WeaponBehavior <|.. ValkyrieSpearBehavior
+    WeaponBehavior <|.. WarhammerBehavior
 
     class CharacterObserver {
         <<interface>>
@@ -119,11 +129,16 @@ classDiagram
     }
     class Character
     class Knight
+    class Valkyrie
+    class Ragnar
     class Archer
     class Rogue
     class Troll
+    Troll : +guard_active bool
     CharacterComponent <|.. Character
     Character <|-- Knight
+    Character <|-- Valkyrie
+    Character <|-- Ragnar
     Character <|-- Archer
     Character <|-- Rogue
     Character <|-- Troll
@@ -154,14 +169,20 @@ classDiagram
         +spawn_character(name, level, observers) CharacterComponent
     }
     class KnightFactory
+    class ValkyrieFactory
+    class RagnarFactory
     class ArcherFactory
     class RogueFactory
     class TrollFactory
     CharacterFactory <|-- KnightFactory
+    CharacterFactory <|-- ValkyrieFactory
+    CharacterFactory <|-- RagnarFactory
     CharacterFactory <|-- ArcherFactory
     CharacterFactory <|-- RogueFactory
     CharacterFactory <|-- TrollFactory
     KnightFactory ..> Knight : creates
+    ValkyrieFactory ..> Valkyrie : creates
+    RagnarFactory ..> Ragnar : creates
     ArcherFactory ..> Archer : creates
     RogueFactory ..> Rogue : creates
     TrollFactory ..> Troll : creates
@@ -174,6 +195,7 @@ classDiagram
     class GameEngine {
         +get_status()
         +player_attack()
+        +_troll_ai_turn()
         +enemy_attack()
         +switch_character(role)
         +reset()
@@ -189,7 +211,8 @@ classDiagram
 - 🔥 **Canvas VFX:** Particle tabanlı Fire Aura, alevli ok izi ve saldırı efektleri.
 - 🛡️ **Dayanıklı kalkan:** Üç vuruşluk koruma, yeniden etkinleştirme ve parçalanma VFX'i.
 - 👁️ **Canlı Observer/Pattern günlüğü:** Backend'den gelen HP güncellemeleri ve kalıp olayları.
-- 🧙 **Hero Class switcher:** Knight, Archer ve Rogue arasında oyun sırasında geçiş; isim ve HUD gözlemcileri korunur.
+- 🧙 **Hero roster:** Knight, Valkyrie ve Ragnar arasında oyun sırasında geçiş; isim, seviye ve Observer kayıtları korunur.
+- 🐲 **Autonomous Troll AI:** Her oyuncu saldırısından sonra Troll saldırır, guard alır veya 3 vuruşluk kalkanını etkinleştirir.
 - 🏁 **Savaş sonu ekranları:** Yenilgide **“Game Over”**, zaferde **“You saved the town”**; yeni savaş için Play Again/Reset.
 
 ## Klasör Yapısı
@@ -246,7 +269,7 @@ python -m src.main
 
 ## Testler
 
-Proje, Factory Method doğrulama/seviye ölçekleme, Strategy, Decorator, Observer, Command undo/redo, Adapter ve Flask MVC entegrasyon akışlarını kapsayan deterministik unit testler içerir.
+Proje, Factory Method doğrulama/seviye ölçekleme, üç kahramanlı roster, Strategy, Decorator, Observer, seeded Troll AI, Command undo/redo, Adapter ve Flask MVC entegrasyon akışlarını kapsayan **48 deterministik unit test** içerir.
 
 ```bash
 python -m unittest discover -s tests

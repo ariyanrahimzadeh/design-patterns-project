@@ -62,8 +62,8 @@ class CharacterDecorator(CharacterComponent):
     def remove_observer(self, observer: CharacterObserver) -> None:
         self._character.remove_observer(observer)
 
-    def notify_observers(self) -> None:
-        self._character.notify_observers()
+    def _notify_observers(self) -> None:
+        self._character._notify_observers()
 
     def set_weapon(self, weapon: WeaponBehavior) -> None:
         self._character.set_weapon(weapon)

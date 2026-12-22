@@ -2,7 +2,15 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import List, Type
 
-from src.weapons import BowAndArrowBehavior, ClubBehavior, KnifeBehavior, SwordBehavior, WeaponBehavior
+from src.weapons import (
+    BowAndArrowBehavior,
+    ClubBehavior,
+    KnifeBehavior,
+    SwordBehavior,
+    ValkyrieSpearBehavior,
+    WarhammerBehavior,
+    WeaponBehavior,
+)
 
 
 @dataclass(frozen=True)
@@ -87,7 +95,7 @@ class CharacterComponent(ABC):
         """Remove a health observer."""
 
     @abstractmethod
-    def notify_observers(self) -> None:
+    def _notify_observers(self) -> None:
         """Notify observers of the current health."""
 
     @abstractmethod
@@ -145,6 +153,7 @@ class Character(CharacterComponent):
         self._weapon = weapon
         self._observers: List[CharacterObserver] = []
         self._role = type(self).__name__.lower()
+        self.level: int = 1
 
     @property
     def name(self) -> str:
@@ -198,7 +207,7 @@ class Character(CharacterComponent):
     def remove_observer(self, observer: CharacterObserver) -> None:
         self._observers.remove(observer)
 
-    def notify_observers(self) -> None:
+    def _notify_observers(self) -> None:
         for observer in tuple(self._observers):
             observer.update(self.name, self.health)
 
@@ -228,7 +237,7 @@ class Character(CharacterComponent):
 
     def take_damage(self, amount: int) -> None:
         self.health = self.health - max(0, amount)
-        self.notify_observers()
+        self._notify_observers()
 
     def describe(self) -> str:
         return f"{self.name} (Health: {self.health})"
@@ -248,6 +257,26 @@ class Knight(Character):
 
     def describe(self) -> str:
         return f"Knight {self.name} (Health: {self.health})"
+
+
+class Valkyrie(Character):
+    def __init__(self, name: str, health: int = 108, weapon: WeaponBehavior | None = None,
+                 armor: int = 3, max_health: int | None = None) -> None:
+        super().__init__(name, health, weapon or ValkyrieSpearBehavior(), armor, max_health)
+        self._role = "valkyrie"
+
+    def describe(self) -> str:
+        return f"Valkyrie {self.name} (Health: {self.health})"
+
+
+class Ragnar(Character):
+    def __init__(self, name: str, health: int = 160, weapon: WeaponBehavior | None = None,
+                 armor: int = 7, max_health: int | None = None) -> None:
+        super().__init__(name, health, weapon or WarhammerBehavior(), armor, max_health)
+        self._role = "ragnar"
+
+    def describe(self) -> str:
+        return f"Ragnar {self.name} (Health: {self.health})"
 
 
 class Archer(Character):
@@ -275,6 +304,15 @@ class Troll(Character):
                  armor: int = 3, max_health: int | None = None) -> None:
         super().__init__(name, health, weapon or ClubBehavior(), armor, max_health)
         self._role = "troll"
+        self.guard_active = False
+
+    def take_damage(self, amount: int) -> None:
+        incoming = max(0, amount)
+        if self.guard_active:
+            self.guard_active = False
+            if incoming:
+                incoming = max(1, (incoming + 1) // 2)
+        super().take_damage(incoming)
 
     def describe(self) -> str:
         return f"Troll {self.name} (Health: {self.health})"
