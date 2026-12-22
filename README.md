@@ -7,7 +7,7 @@
 [![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1_Demo-Oyna-2e8b57?style=for-the-badge)](https://design-patterns-project.onrender.com/)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask MVC](https://img.shields.io/badge/Flask-MVC-24292f?style=for-the-badge&logo=flask&logoColor=white)
-![Unit Tests](https://img.shields.io/badge/Unit_Tests-48_Passing-3b8f58?style=for-the-badge)
+![Unit Tests](https://img.shields.io/badge/Unit_Tests-50_Passing-3b8f58?style=for-the-badge)
 
 </div>
 
@@ -212,7 +212,9 @@ classDiagram
 - 🛡️ **Dayanıklı kalkan:** Üç vuruşluk koruma, yeniden etkinleştirme ve parçalanma VFX'i.
 - 👁️ **Canlı Observer/Pattern günlüğü:** Backend'den gelen HP güncellemeleri ve kalıp olayları.
 - 🧙 **Hero roster:** Knight, Valkyrie ve Ragnar arasında oyun sırasında geçiş; isim, seviye ve Observer kayıtları korunur.
+- 🪓 **Distinct silhouettes:** Zırhlı Knight, bakır saçlı Valkyrie ve büyük Ragnar her biri kendine ait SVG ve HUD vurgu rengi kullanır.
 - 🐲 **Autonomous Troll AI:** Her oyuncu saldırısından sonra Troll saldırır, guard alır veya 3 vuruşluk kalkanını etkinleştirir.
+- ☠️ **Lethal boss:** Troll'ün ağır sopası zırhı hesaba katar; korunmasız kahramanları en fazla iki vuruşta düşürebilir.
 - 🏁 **Savaş sonu ekranları:** Yenilgide **“Game Over”**, zaferde **“You saved the town”**; yeni savaş için Play Again/Reset.
 
 ## Klasör Yapısı
@@ -269,7 +271,7 @@ python -m src.main
 
 ## Testler
 
-Proje, Factory Method doğrulama/seviye ölçekleme, üç kahramanlı roster, Strategy, Decorator, Observer, seeded Troll AI, Command undo/redo, Adapter ve Flask MVC entegrasyon akışlarını kapsayan **48 deterministik unit test** içerir.
+Proje, Factory Method doğrulama/seviye ölçekleme, üç kahramanlı roster, Strategy, Decorator, Observer, seeded Troll AI ve damage balance, Command undo/redo, Adapter ve Flask MVC entegrasyon akışlarını kapsayan **50 deterministik unit test** içerir.
 
 ```bash
 python -m unittest discover -s tests

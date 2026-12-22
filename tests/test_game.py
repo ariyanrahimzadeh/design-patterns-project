@@ -139,8 +139,29 @@ class TestFactoriesAndCharacters(unittest.TestCase):
     def test_club_stats_and_damage(self):
         club = ClubBehavior()
         self.assertEqual((club.name, club.attack_type, club.base_damage, club.armor_penetration),
-                         ("Heavy Club", "melee", 16, 1))
-        self.assertEqual(club.calculate_damage(4), 13)
+                         ("Heavy Club", "melee", 88, 4))
+        self.assertEqual(club.calculate_damage(7), 85)
+
+    def test_roster_damage_and_troll_lethality_are_distinct(self):
+        troll = TrollFactory().spawn_character("Grag")
+        heroes = [
+            KnightFactory().spawn_character("Arthur"),
+            ValkyrieFactory().spawn_character("Astrid"),
+            RagnarFactory().spawn_character("Ragnar"),
+        ]
+        self.assertEqual([hero.role for hero in heroes], ["knight", "valkyrie", "ragnar"])
+        self.assertEqual(len({hero.weapon.name for hero in heroes}), 3)
+
+        for hero in heroes:
+            troll_damage = troll.get_attack_damage(hero.armor)
+            hero_damage = hero.get_attack_damage(troll.armor)
+            self.assertGreater(troll_damage, hero_damage * 3)
+            self.assertGreaterEqual(troll_damage * 2, hero.health)
+
+            troll.attack(hero)
+            if hero.is_alive:
+                troll.attack(hero)
+            self.assertFalse(hero.is_alive)
 
     def test_existing_weapon_damage_behavior(self):
         self.assertEqual(SwordBehavior().calculate_damage(4), 13)
@@ -201,7 +222,8 @@ class TestGameAPI(unittest.TestCase):
 
     def test_enemy_attack_uses_troll_club_strategy(self):
         data = self.client.post("/api/enemy_attack", json={}).get_json()
-        self.assertEqual(data["player_hp"], 107)
+        self.assertEqual(data["player_hp"], 32)
+        self.assertEqual(data["log"].split(":")[0], "Grag the Troll counter-attacks")
 
     def test_enemy_attack_breaks_and_unwraps_shield(self):
         self.client.post("/api/decorate", json={"buff": "shield"})
@@ -257,10 +279,14 @@ class TestGameAPI(unittest.TestCase):
         page = response.get_data(as_text=True)
         self.assertIn('data-hero-role="valkyrie"', page)
         self.assertIn('data-hero-role="ragnar"', page)
+        self.assertIn('id="valkyrie-art"', page)
+        self.assertIn('id="ragnar-art"', page)
+        self.assertIn("Switch to Valkyrie", page)
         self.assertIn("AUTO AI", page)
         self.assertNotIn("Troll Attacks", page)
 
     def test_two_hit_combo_and_weapon_switch_isolation(self):
+        self.engine.rng = random.Random(0)
         first = self.client.post("/api/attack", json={}).get_json()
         self.assertEqual(first["combo_streak"], 1)
         self.assertFalse(first["last_is_critical"])
@@ -328,7 +354,7 @@ class TestGameAPI(unittest.TestCase):
         self.app.config["GAME_ENGINE"] = GameEngine(random.Random(1))
         attack = self.client.post("/api/attack", json={}).get_json()
         self.assertEqual(attack["last_ai_action"], "attack")
-        self.assertEqual(attack["player_hp"], 107)
+        self.assertEqual(attack["player_hp"], 32)
 
         self.app.config["GAME_ENGINE"] = GameEngine(random.Random(5))
         guarded = self.client.post("/api/attack", json={}).get_json()
@@ -377,6 +403,18 @@ class TestGameAPI(unittest.TestCase):
         redone = self.client.post("/api/redo", json={}).get_json()
         self.assertTrue(redone["enemy_guard_active"])
         self.assertEqual(redone["player_hp"], guarded["player_hp"])
+
+    def test_ko_allows_switch_to_a_fresh_hero_and_undo_restores_fallen_state(self):
+        self.engine.player.health = 88
+        fallen = self.client.post("/api/enemy_attack", json={}).get_json()
+        self.assertEqual((fallen["player_hp"], fallen["outcome"]), (0, "defeat"))
+
+        switched = self.client.post("/api/switch_character", json={"role": "valkyrie"}).get_json()
+        self.assertEqual((switched["hero_role"], switched["player_hp"], switched["game_over"]),
+                         ("valkyrie", 108, False))
+
+        restored = self.client.post("/api/undo", json={}).get_json()
+        self.assertEqual((restored["player_hp"], restored["outcome"]), (0, "defeat"))
 
 
 class TestCommandsAndAdapters(unittest.TestCase):

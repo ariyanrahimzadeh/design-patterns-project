@@ -129,11 +129,11 @@ class ClubBehavior(_StandardWeaponBehavior):
 
     @property
     def base_damage(self) -> int:
-        return 16
+        return 88
 
     @property
     def armor_penetration(self) -> int:
-        return 1
+        return 4
 
     def use_weapon(self) -> str:
         return "smashed with a heavy club!"

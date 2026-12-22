@@ -363,7 +363,7 @@ class GameEngine:
         return self.get_status(message, "Command + Decorator")
 
     def switch_character(self, role: str) -> dict:
-        if self._game_is_over():
+        if not self.enemy.is_alive:
             return self.get_status()
 
         def switch() -> CommandResult:
