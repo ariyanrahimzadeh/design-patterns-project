@@ -20,6 +20,10 @@ def create_app() -> Flask:
     def api_attack():
         return jsonify(application.config["GAME_ENGINE"].player_attack())
 
+    @application.route("/api/rage_attack", methods=["POST"])
+    def api_rage_attack():
+        return jsonify(application.config["GAME_ENGINE"].rage_attack())
+
     @application.route("/api/weapon", methods=["POST"])
     def api_weapon():
         data = request.get_json(silent=True) or {}

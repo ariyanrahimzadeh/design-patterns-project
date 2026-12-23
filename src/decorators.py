@@ -92,6 +92,9 @@ class CharacterDecorator(CharacterComponent):
     def take_damage(self, amount: int) -> None:
         self._character.take_damage(amount)
 
+    def heal(self, amount: int) -> None:
+        self._character.heal(amount)
+
     def describe(self) -> str:
         return self._character.describe()
 
@@ -178,3 +181,25 @@ class MagicAuraDecorator(CharacterDecorator):
     def describe(self) -> str:
         aura_name = "Flaming Magic Aura" if self._element == "Fire" else f"{self._element} Magic Aura"
         return f"{self._character.describe()} + [Buff: {aura_name}]"
+
+
+class HealingElixirDecorator(CharacterDecorator):
+    """One-use healing effect that notifies the character's observers."""
+
+    healing_amount = 40
+
+    def __init__(self, character: CharacterComponent) -> None:
+        super().__init__(character)
+        self._used = False
+
+    @property
+    def used(self) -> bool:
+        return self._used
+
+    def drink(self) -> int:
+        if self._used:
+            raise ValueError("Healing Elixir has already been used.")
+        self._used = True
+        before = self.health
+        self._character.heal(self.healing_amount)
+        return self.health - before

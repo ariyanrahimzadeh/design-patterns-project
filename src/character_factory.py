@@ -17,7 +17,7 @@ from src.weapons import (
     KnifeBehavior,
     SwordBehavior,
     ValkyrieSpearBehavior,
-    WarhammerBehavior,
+    AxeBehavior,
     WeaponBehavior,
 )
 
@@ -80,7 +80,7 @@ class RagnarFactory(CharacterFactory):
         return Ragnar(name)
 
     def default_weapon(self) -> WeaponBehavior:
-        return WarhammerBehavior()
+        return AxeBehavior()
 
 
 class ArcherFactory(CharacterFactory):
@@ -109,6 +109,11 @@ class TrollFactory(CharacterFactory):
 
 class CharacterFactoryRegistry:
     def __init__(self) -> None:
+        self._default_names = {
+            "knight": "Arthur",
+            "valkyrie": "Valkyrie",
+            "ragnar": "Ragnar",
+        }
         self._factories = {
             "knight": KnightFactory(),
             "valkyrie": ValkyrieFactory(),
@@ -138,8 +143,9 @@ class CharacterFactoryRegistry:
             while hasattr(base_character, "_character"):
                 base_character = base_character._character
             level = getattr(base_character, "level", 1)
-        return self.get_factory(new_role).spawn_character(
-            current.name,
+        normalized_role = new_role.strip().lower()
+        return self.get_factory(normalized_role).spawn_character(
+            self._default_names.get(normalized_role, current.name),
             level=level,
             observers=current.observers,
         )

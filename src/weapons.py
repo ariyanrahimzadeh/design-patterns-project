@@ -54,20 +54,17 @@ class SwordBehavior(_StandardWeaponBehavior):
 
     @property
     def base_damage(self) -> int:
-        return 15
+        return 10
 
     @property
     def armor_penetration(self) -> int:
-        return 2
+        return 3
 
     def use_weapon(self) -> str:
         return "slashed with a sharp sword!"
 
 
 class KnifeBehavior(_StandardWeaponBehavior):
-    def __init__(self) -> None:
-        self._strike_count = 0
-
     @property
     def name(self) -> str:
         return "Knife"
@@ -78,20 +75,11 @@ class KnifeBehavior(_StandardWeaponBehavior):
 
     @property
     def base_damage(self) -> int:
-        return 12
+        return 10
 
     @property
     def armor_penetration(self) -> int:
         return 4
-
-    def calculate_damage(self, target_armor: int = 0) -> int:
-        self._strike_count += 1
-        damage = super().calculate_damage(target_armor)
-        return damage + 6 if self._strike_count % 3 == 0 else damage
-
-    def preview_damage(self, target_armor: int = 0) -> int:
-        damage = super().preview_damage(target_armor)
-        return damage + 6 if (self._strike_count + 1) % 3 == 0 else damage
 
     def use_weapon(self) -> str:
         return "made a swift strike with a dagger!"
@@ -100,7 +88,7 @@ class KnifeBehavior(_StandardWeaponBehavior):
 class BowAndArrowBehavior(_StandardWeaponBehavior):
     @property
     def name(self) -> str:
-        return "Bow & Arrow"
+        return "Bow"
 
     @property
     def attack_type(self) -> str:
@@ -108,7 +96,7 @@ class BowAndArrowBehavior(_StandardWeaponBehavior):
 
     @property
     def base_damage(self) -> int:
-        return 14
+        return 10
 
     @property
     def armor_penetration(self) -> int:
@@ -121,7 +109,7 @@ class BowAndArrowBehavior(_StandardWeaponBehavior):
 class ClubBehavior(_StandardWeaponBehavior):
     @property
     def name(self) -> str:
-        return "Heavy Club"
+        return "Troll Club"
 
     @property
     def attack_type(self) -> str:
@@ -129,11 +117,11 @@ class ClubBehavior(_StandardWeaponBehavior):
 
     @property
     def base_damage(self) -> int:
-        return 88
+        return 20
 
     @property
     def armor_penetration(self) -> int:
-        return 4
+        return 20
 
     def use_weapon(self) -> str:
         return "smashed with a heavy club!"
@@ -144,7 +132,7 @@ class ValkyrieSpearBehavior(_StandardWeaponBehavior):
 
     @property
     def name(self) -> str:
-        return "Valkyrie Spear"
+        return "Spear"
 
     @property
     def attack_type(self) -> str:
@@ -152,7 +140,7 @@ class ValkyrieSpearBehavior(_StandardWeaponBehavior):
 
     @property
     def base_damage(self) -> int:
-        return 16
+        return 10
 
     @property
     def armor_penetration(self) -> int:
@@ -183,3 +171,26 @@ class WarhammerBehavior(_StandardWeaponBehavior):
 
     def use_weapon(self) -> str:
         return "brought his warhammer down with crushing force!"
+
+
+class AxeBehavior(_StandardWeaponBehavior):
+    """Exclusive battle-axe strategy used by Ragnar."""
+
+    @property
+    def name(self) -> str:
+        return "Axe"
+
+    @property
+    def attack_type(self) -> str:
+        return "heavy melee"
+
+    @property
+    def base_damage(self) -> int:
+        return 10
+
+    @property
+    def armor_penetration(self) -> int:
+        return 3
+
+    def use_weapon(self) -> str:
+        return "hewed through the air with a battle axe!"

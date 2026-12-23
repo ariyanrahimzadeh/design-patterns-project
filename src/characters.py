@@ -4,11 +4,11 @@ from typing import List, Type
 
 from src.weapons import (
     BowAndArrowBehavior,
+    AxeBehavior,
     ClubBehavior,
     KnifeBehavior,
     SwordBehavior,
     ValkyrieSpearBehavior,
-    WarhammerBehavior,
     WeaponBehavior,
 )
 
@@ -121,6 +121,10 @@ class CharacterComponent(ABC):
     @abstractmethod
     def take_damage(self, amount: int) -> None:
         """Apply incoming damage."""
+
+    @abstractmethod
+    def heal(self, amount: int) -> None:
+        """Restore health and notify observers."""
 
     @abstractmethod
     def describe(self) -> str:
@@ -239,6 +243,10 @@ class Character(CharacterComponent):
         self.health = self.health - max(0, amount)
         self._notify_observers()
 
+    def heal(self, amount: int) -> None:
+        self.health = self.health + max(0, amount)
+        self._notify_observers()
+
     def describe(self) -> str:
         return f"{self.name} (Health: {self.health})"
 
@@ -272,7 +280,7 @@ class Valkyrie(Character):
 class Ragnar(Character):
     def __init__(self, name: str, health: int = 160, weapon: WeaponBehavior | None = None,
                  armor: int = 7, max_health: int | None = None) -> None:
-        super().__init__(name, health, weapon or WarhammerBehavior(), armor, max_health)
+        super().__init__(name, health, weapon or AxeBehavior(), armor, max_health)
         self._role = "ragnar"
 
     def describe(self) -> str:
@@ -300,7 +308,7 @@ class Rogue(Character):
 
 
 class Troll(Character):
-    def __init__(self, name: str, health: int = 130, weapon: WeaponBehavior | None = None,
+    def __init__(self, name: str, health: int = 300, weapon: WeaponBehavior | None = None,
                  armor: int = 3, max_health: int | None = None) -> None:
         super().__init__(name, health, weapon or ClubBehavior(), armor, max_health)
         self._role = "troll"

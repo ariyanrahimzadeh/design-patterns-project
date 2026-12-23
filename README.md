@@ -7,7 +7,7 @@
 [![Canlı Demo](https://img.shields.io/badge/Canl%C4%B1_Demo-Oyna-2e8b57?style=for-the-badge)](https://design-patterns-project.onrender.com/)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask MVC](https://img.shields.io/badge/Flask-MVC-24292f?style=for-the-badge&logo=flask&logoColor=white)
-![Unit Tests](https://img.shields.io/badge/Unit_Tests-50_Passing-3b8f58?style=for-the-badge)
+![Unit Tests](https://img.shields.io/badge/Unit_Tests-52_Passing-3b8f58?style=for-the-badge)
 
 </div>
 
@@ -34,7 +34,7 @@ Bu proje, bir RPG oyunundaki karakter oluşturma, silah değiştirme, güçlendi
 | Kategori | Kalıp | Katılımcı Sınıflar | Dosya | Çözülen Problem |
 |---|---|---|---|---|
 | Yaratımsal (Creational) | **Factory Method** | `CharacterFactory`, `KnightFactory`, `ValkyrieFactory`, `RagnarFactory`, `TrollFactory`, `CharacterFactoryRegistry` | [`src/character_factory.py`](src/character_factory.py) | Üç kahraman sınıfını seviyeye göre üretir; Troll fabrikası yalnızca düşman içindir. |
-| Davranışsal (Behavioral) | **Strategy** | `WeaponBehavior`, `SwordBehavior`, `ValkyrieSpearBehavior`, `WarhammerBehavior`, `KnifeBehavior`, `BowAndArrowBehavior` | [`src/weapons.py`](src/weapons.py) | Karakter başına bağımsız silah davranışı sağlar ve `set_weapon()` ile değiştirilebilir. |
+| Davranışsal (Behavioral) | **Strategy** | `WeaponBehavior`, `SwordBehavior`, `AxeBehavior`, `ValkyrieSpearBehavior`, `WarhammerBehavior`, `KnifeBehavior`, `BowAndArrowBehavior` | [`src/weapons.py`](src/weapons.py) | Her kahramanın silah davranışını bağımsız tutar; `set_weapon()` ile değiştirilebilir. |
 | Yapısal (Structural) | **Decorator** | `CharacterDecorator`, `ShieldDecorator`, `MagicAuraDecorator` | [`src/decorators.py`](src/decorators.py) | Karakteri değiştirmeden dayanıklılık ve saldırı güçlendirmelerini dinamik olarak sarar. |
 | Davranışsal (Behavioral) | **Observer** | `CharacterObserver`, `HealthHUD`, `WebHealthHUD` | [`src/characters.py`](src/characters.py), [`src/main.py`](src/main.py), [`src/engine.py`](src/engine.py) | Yalnızca `Character.take_damage()` üzerinden CLI ve web HUD gözlemcilerine HP değişikliğini bildirir. |
 | Davranışsal (Behavioral) | **Command** | `Command`, `AttackCommand`, `EquipWeaponCommand`, `ApplyDecoratorCommand`, `CommandInvoker`, `WeaponComboTracker` | [`src/patterns/command.py`](src/patterns/command.py), [`src/engine.py`](src/engine.py) | Saldırıları, ekipman ve güçlendirmeleri geri alınabilir biçimde kaydeder; aynı silahla art arda iki vuruş kritik hasar verir. |
@@ -101,12 +101,14 @@ classDiagram
     class ClubBehavior
     class ValkyrieSpearBehavior
     class WarhammerBehavior
+    class AxeBehavior
     WeaponBehavior <|.. SwordBehavior
     WeaponBehavior <|.. KnifeBehavior
     WeaponBehavior <|.. BowAndArrowBehavior
     WeaponBehavior <|.. ClubBehavior
     WeaponBehavior <|.. ValkyrieSpearBehavior
     WeaponBehavior <|.. WarhammerBehavior
+    WeaponBehavior <|.. AxeBehavior
 
     class CharacterObserver {
         <<interface>>
@@ -212,6 +214,8 @@ classDiagram
 - 🛡️ **Dayanıklı kalkan:** Üç vuruşluk koruma, yeniden etkinleştirme ve parçalanma VFX'i.
 - 👁️ **Canlı Observer/Pattern günlüğü:** Backend'den gelen HP güncellemeleri ve kalıp olayları.
 - 🧙 **Hero roster:** Knight, Valkyrie ve Ragnar arasında oyun sırasında geçiş; isim, seviye ve Observer kayıtları korunur.
+- ☠️ **Auto-switch:** Bir kahraman düştüğünde sonraki yaşayan kahraman otomatik devralır; yalnızca tüm kadro düşerse Game Over olur. Kahramanların sağlık, dekoratör ve silah durumları geçişlerde korunur.
+- 🪓 **Bağımsız Axe stratejisi:** Axe tüm kahramanlara takılabilir; bir kahramanın silah değişikliği diğerlerinin yüklemesini etkilemez.
 - 🪓 **Distinct silhouettes:** Zırhlı Knight, bakır saçlı Valkyrie ve büyük Ragnar her biri kendine ait SVG ve HUD vurgu rengi kullanır.
 - 🐲 **Autonomous Troll AI:** Her oyuncu saldırısından sonra Troll saldırır, guard alır veya 3 vuruşluk kalkanını etkinleştirir.
 - ☠️ **Lethal boss:** Troll'ün ağır sopası zırhı hesaba katar; korunmasız kahramanları en fazla iki vuruşta düşürebilir.

@@ -138,6 +138,13 @@ class AttackCommand(_EngineCommand):
         super().__init__(engine, action, operation)
 
 
+class RageAttackCommand(AttackCommand):
+    """Concrete command role for a charged special-weapon strike."""
+
+    def __init__(self, engine: GameEngine, operation: Callable[[], CommandResult]) -> None:
+        super().__init__(engine, operation, action="rage_attack")
+
+
 class EquipWeaponCommand(_EngineCommand):
     """Concrete command role for changing the player's weapon strategy."""
 

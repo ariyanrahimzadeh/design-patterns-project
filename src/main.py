@@ -1,7 +1,7 @@
 from src.character_factory import CharacterFactoryRegistry
 from src.characters import CharacterObserver
 from src.decorators import MagicAuraDecorator, ShieldDecorator
-from src.weapons import KnifeBehavior
+from src.weapons import AxeBehavior, KnifeBehavior
 
 
 class HealthHUD(CharacterObserver):
@@ -36,6 +36,8 @@ def main() -> None:
     print("\n--- Runtime Ragnar switch ---")
     switched_hero = registry.switch_character(switched_hero, "ragnar")
     print(switched_hero.describe())
+    switched_hero.set_weapon(AxeBehavior())
+    print("Ragnar equips an axe:", switched_hero.perform_attack())
 
 
 if __name__ == "__main__":

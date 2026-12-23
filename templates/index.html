@@ -50,7 +50,7 @@
     .cloud {
       position: absolute; height: 90px; width: 48%; left: -5%; top: 80px; opacity: .26;
       background: radial-gradient(ellipse at 30% 50%, #78818a, transparent 70%);
-      filter: blur(12px); animation: cloud-drift 32s linear infinite alternate;
+      animation: cloud-drift 32s linear infinite alternate;
     }
     .cloud.c2 { left: 50%; top: 8px; width: 58%; animation-duration: 43s; opacity: .18; }
     @keyframes cloud-drift { to { transform: translateX(90px); } }
@@ -117,7 +117,7 @@
     @keyframes cape-sway { 0%,100% { transform: skewY(-2deg); } 50% { transform: skewY(3deg); } }
     .shadow {
       position: absolute; z-index: -1; left: 10%; right: 10%; bottom: -3px; height: 24px; border-radius: 50%;
-      background: radial-gradient(ellipse, #030303d9, #05050570 54%, transparent 73%); filter: blur(3px);
+      background: radial-gradient(ellipse, #030303d9, #05050570 54%, transparent 73%);
     }
     #troll .shadow { height: 31px; left: 8%; right: 8%; }
     #vfx { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -138,7 +138,7 @@
     @keyframes recoil { 25% { transform: translateX(-9px) rotate(2deg); } 100% { transform: translateX(0); } }
     @keyframes troll-windup { 100% { transform: translateX(-12px) rotate(-7deg) scale(1.035); } }
     @keyframes troll-slam { 0% { transform: translateX(-12px) rotate(-7deg) scale(1.035); } 48% { transform: translateX(-66px) translateY(15px) rotate(12deg) scale(1.06); } 65% { transform: translateX(-53px) translateY(10px) rotate(7deg); } 100% { transform: translateX(0) rotate(0) scale(1); } }
-    @keyframes hit-flash { 50% { filter: brightness(2.5) sepia(.7) saturate(3); } }
+    @keyframes hit-flash { 50% { opacity: .62; } }
     .shake-screen { animation: screen-shake .22s linear; }
     @keyframes screen-shake { 25% { transform: translate(2px, -1px); } 50% { transform: translate(-2px, 1px); } 75% { transform: translate(1px, 2px); } }
     .panel, .log-box { width: min(100%, 980px); border: 1px solid var(--line); background: var(--panel); box-shadow: 0 10px 24px #0005; }
@@ -156,6 +156,9 @@
     .btn-reset { background: #343a40; margin-left: auto; }
     .btn-hero { background: linear-gradient(#46505a, #283037); }
     .btn-hero.selected { border-color: var(--hero-accent); box-shadow: 0 0 9px var(--hero-accent-soft); }
+    .btn-hero.fallen { text-decoration: line-through; color: #b7857e; }
+    .btn-hero.fallen::after { content: " · fallen"; font-size: 10px; text-decoration: none; }
+    button[hidden] { display: none; }
     .log-box { margin-top: 12px; border-radius: 8px; padding: 11px 14px; height: 130px; overflow-y: auto; font: 12px/1.6 Consolas, monospace; color: #d7d0c4; }
     .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; color: #171410; background: #d7b777; font-weight: bold; margin-right: 6px; font-size: 10px; }
     .hud-log { color: #a8c98e; }
@@ -170,7 +173,6 @@
     .end-overlay {
       position: absolute; z-index: 10; inset: 0; display: grid; place-items: center;
       padding: 20px; background: radial-gradient(ellipse, #080a0de8, #090c10c9 72%, #080a10b8);
-      backdrop-filter: blur(3px);
     }
     .end-overlay[hidden] { display: none; }
     .end-card {
@@ -230,8 +232,8 @@
     <div class="torch one"></div><div class="torch two"></div>
     <div class="ground"></div>
     <div class="hud">
-      <div class="bar-box"><div class="bar-label"><span><span id="player-name">Arthur</span> <span id="hero-role-badge" class="hero-badge">Knight</span></span><span id="player-hp-text">100 / 100 HP</span></div><div class="bar-bg player-bar-bg"><div id="player-bar" class="bar-fill"></div></div><div id="shield-status" class="shield-status">🛡️ Shield: inactive</div></div>
-      <div class="bar-box"><div class="bar-label"><span><span id="enemy-name">Grag the Troll</span><span class="ai-badge">AUTO AI</span></span><span id="enemy-hp-text">150 / 150 HP</span></div><div class="bar-bg"><div id="enemy-bar" class="bar-fill"></div></div><div class="ai-status"><span id="enemy-guard-status">No guard</span> · <span id="enemy-shield-status">Ward: inactive</span><br><span>Last move: <span id="last-ai-action">waiting</span></span></div></div>
+      <div class="bar-box"><div class="bar-label"><span><span id="player-name">Arthur</span> <span id="hero-role-badge" class="hero-badge">Knight</span></span><span id="player-hp-text">120 / 120 HP</span></div><div class="bar-bg player-bar-bg"><div id="player-bar" class="bar-fill"></div></div><div id="shield-status" class="shield-status">🛡️ Shield: inactive</div></div>
+      <div class="bar-box"><div class="bar-label"><span><span id="enemy-name">Grag the Troll</span><span class="ai-badge">COUNTER ATTACK</span></span><span id="enemy-hp-text">300 / 300 HP</span></div><div class="bar-bg"><div id="enemy-bar" class="bar-fill"></div></div><div class="ai-status"><span id="enemy-guard-status">No guard</span> · <span id="enemy-shield-status">Ward: inactive</span><br><span>Last move: <span id="last-ai-action">waiting</span></span></div></div>
     </div>
 
     <div id="arthur" class="fighter" data-role="knight">
@@ -242,6 +244,8 @@
           <linearGradient id="cape" x2="1" y2="1"><stop stop-color="#a21f26"/><stop offset=".55" stop-color="#64151d"/><stop offset="1" stop-color="#300e16"/></linearGradient>
           <linearGradient id="blade" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#aebec4"/><stop offset="1" stop-color="#53636b"/></linearGradient>
           <linearGradient id="leather" x2="0" y2="1"><stop stop-color="#9d6835"/><stop offset="1" stop-color="#4b2d1d"/></linearGradient>
+          <linearGradient id="weapon-metal" x2="1" y2="1"><stop stop-color="#fff8dc"/><stop offset=".36" stop-color="#bac8c8"/><stop offset=".7" stop-color="#64747a"/><stop offset="1" stop-color="#28343a"/></linearGradient>
+          <linearGradient id="weapon-wood" x2="0" y2="1"><stop stop-color="#d5a45b"/><stop offset=".45" stop-color="#80512c"/><stop offset="1" stop-color="#39261c"/></linearGradient>
         </defs>
         <g class="cape"><path d="M52 61 Q28 72 22 107 L13 207 Q42 193 62 174 L85 84Z" fill="url(#cape)" stroke="#d14a3c" stroke-width="2"/><path d="M22 198l-8 9 10-2 4 8 8-11 13 3-2-12" fill="#6c1720"/></g>
         <path d="M50 38h38l10 19-9 24H46L36 58z" fill="url(#steel)" stroke="#d2d7d4" stroke-width="2"/>
@@ -279,6 +283,8 @@
           <linearGradient id="valk-armor" x2="1" y2="1"><stop stop-color="#d9e0d3"/><stop offset=".28" stop-color="#788e87"/><stop offset=".62" stop-color="#384d4c"/><stop offset="1" stop-color="#1c2c31"/></linearGradient>
           <linearGradient id="valk-bronze" x2="1" y2="1"><stop stop-color="#ffe0a0"/><stop offset=".5" stop-color="#b77b3e"/><stop offset="1" stop-color="#5e392b"/></linearGradient>
           <linearGradient id="valk-spear" x2="1" y2="1"><stop stop-color="#f8e6bf"/><stop offset=".5" stop-color="#82979a"/><stop offset="1" stop-color="#27383c"/></linearGradient>
+          <linearGradient id="weapon-metal" x2="1" y2="1"><stop stop-color="#fff8dc"/><stop offset=".36" stop-color="#bac8c8"/><stop offset=".7" stop-color="#64747a"/><stop offset="1" stop-color="#28343a"/></linearGradient>
+          <linearGradient id="weapon-wood" x2="0" y2="1"><stop stop-color="#d5a45b"/><stop offset=".45" stop-color="#80512c"/><stop offset="1" stop-color="#39261c"/></linearGradient>
         </defs>
         <path d="M72 42Q47 53 45 91l-10 62q-10 29-1 57 18-3 27-26l8-40 36 2 9 45q8 19 27 16l-7-55-9-65q-5-38-31-48z" fill="url(#valk-hair)" stroke="#702f24" stroke-width="2"/>
         <path d="M67 67Q48 83 58 113q-16 11-10 29l14-12 8-34m39-29q17 18 5 44 20 8 13 28l-15-11-10-36" fill="none" stroke="#f1a354" stroke-width="5" stroke-linecap="round"/>
@@ -294,10 +300,7 @@
         <path d="m66 126-8 27 21 9 8-28zm44 0 7 28-22 9-6-29z" fill="#315052" stroke="#c7b67f" stroke-width="2"/>
         <path d="m76 157-8 35-13 27 12 5 24-26 5-37zm28 0 10 35 12 27-12 5-24-26-5-37z" fill="url(#valk-armor)" stroke="#d8d7c8" stroke-width="2"/>
         <path d="m54 215 16 4-5 15-20 1zm55 4 16-4 13 20-20-1z" fill="#292e30" stroke="#b89b69" stroke-width="2"/>
-        <path d="M157 28 132 224" stroke="#342c24" stroke-width="5" stroke-linecap="round"/>
-        <path d="M159 26 132 224" stroke="url(#valk-spear)" stroke-width="2.5"/>
-        <path d="m157 27 1-22 13 17-12 13z" fill="url(#valk-spear)" stroke="#ead8aa" stroke-width="2"/>
-        <path d="m124 142 16 2m-18 9 16 2" stroke="#c78e4f" stroke-width="3"/>
+        <g id="weapon-svg-valkyrie" transform="translate(34 42) scale(.86)"></g>
         <g class="hero-shield">
           <path d="M29 102 52 108 48 149 37 162 26 148 23 111z" fill="#546e70" stroke="#e0c786" stroke-width="3"/>
           <path d="m37 117 4 9 8 3-8 4-4 9-4-9-7-4 7-3z" fill="#dc8b4b"/>
@@ -305,32 +308,33 @@
       </svg>
       <svg id="ragnar-art" class="hero-art" viewBox="0 0 210 260" role="img" aria-label="Massive muscular Viking bruiser wielding a broad axe">
         <defs>
-          <linearGradient id="rag-hide" x2="1" y2="1"><stop stop-color="#879078"/><stop offset=".32" stop-color="#4c5946"/><stop offset=".72" stop-color="#29372f"/><stop offset="1" stop-color="#121e1c"/></linearGradient>
+          <linearGradient id="rag-hide" x2="1" y2="1"><stop stop-color="#e9b887"/><stop offset=".32" stop-color="#bd805a"/><stop offset=".72" stop-color="#86523c"/><stop offset="1" stop-color="#4b3029"/></linearGradient>
           <linearGradient id="rag-iron" x2=".9" y2="1"><stop stop-color="#d8d4c4"/><stop offset=".24" stop-color="#778184"/><stop offset=".58" stop-color="#343e43"/><stop offset="1" stop-color="#161e24"/></linearGradient>
           <linearGradient id="rag-leather" x2="1" y2="1"><stop stop-color="#b78a4a"/><stop offset=".45" stop-color="#68452b"/><stop offset="1" stop-color="#2b241e"/></linearGradient>
           <linearGradient id="rag-axe" x2="1" y2="1"><stop stop-color="#f2eee0"/><stop offset=".28" stop-color="#9da8a5"/><stop offset=".67" stop-color="#566469"/><stop offset="1" stop-color="#242d30"/></linearGradient>
+          <linearGradient id="weapon-metal" x2="1" y2="1"><stop stop-color="#fff8dc"/><stop offset=".36" stop-color="#bac8c8"/><stop offset=".7" stop-color="#64747a"/><stop offset="1" stop-color="#28343a"/></linearGradient>
+          <linearGradient id="weapon-wood" x2="0" y2="1"><stop stop-color="#d5a45b"/><stop offset=".45" stop-color="#80512c"/><stop offset="1" stop-color="#39261c"/></linearGradient>
         </defs>
         <path d="M68 34Q55 53 62 78L50 95 31 124 37 150 59 153 70 119 84 101 124 100 143 122 151 153 173 149 178 122 157 92 143 75 145 44 127 25 91 23z" fill="url(#rag-hide)" stroke="#16201d" stroke-width="5"/>
         <path d="M63 84Q33 62 18 84L5 122q6 22 30 24l26-27m82-39q31-15 47 10l12 36q-7 22-31 24l-27-28" fill="url(#rag-hide)" stroke="#17211e" stroke-width="5"/>
         <path d="M48 95q31-22 57-12 28-10 55 13l-7 49q-29 24-99 8-17-10-17-30z" fill="url(#rag-hide)" stroke="#1b2420" stroke-width="5"/>
-        <path d="M54 111q20-13 37 0m13 0q20-13 39 0M61 132q24-14 43 1m12-1q17-13 31 0" fill="none" stroke="#c1b58b" stroke-width="5" opacity=".25"/>
+        <path d="M54 111q20-13 37 0m13 0q20-13 39 0M61 132q24-14 43 1m12-1q17-13 31 0" fill="none" stroke="#603a30" stroke-width="4" opacity=".42"/>
         <path d="M76 105 91 116 104 107 116 117 130 105 141 126 123 146 104 152 85 145 67 126z" fill="url(#rag-iron)" stroke="#d0b777" stroke-width="2"/>
         <path d="m91 119 12 7 13-7-4 17-10 7-10-7z" fill="#7c3329" stroke="#cfaa6c" stroke-width="2"/>
         <path d="M56 150q48 18 98 0l-6 35q-41 22-87 0z" fill="url(#rag-leather)" stroke="#281f19" stroke-width="4"/>
         <path d="M57 161h96m-81 1-4 23m22-20-2 25m23-26 2 24m22-27 6 22" stroke="#c59d5c" stroke-width="4"/>
         <path d="M71 183 67 216l-9 28q13 10 28 1l15-48zm54 1 5 32 11 28q-14 10-29 1l-14-47z" fill="url(#rag-hide)" stroke="#17211e" stroke-width="5"/>
         <path d="m57 237 28 1 7 15H48zm83 0-28 1-7 15h44z" fill="#202826" stroke="#a08a60" stroke-width="3"/>
-        <path d="M84 44q-4-27 20-32 29-2 34 24l-8 29-19 14-24-11z" fill="url(#rag-hide)" stroke="#17211e" stroke-width="4"/>
+        <path d="M84 44q-4-27 20-32 29-2 34 24l-8 29-19 14-24-11z" fill="url(#rag-hide)" stroke="#57372e" stroke-width="4"/>
         <path d="M80 35 59 20q-9-7-5 10l19 25 12 4zm50-1 21-16q10-5 5 12l-18 24-12 3z" fill="#826847" stroke="#342c22" stroke-width="4"/>
-        <path d="M84 42q17-13 31-4l-2 12-25 3zm31-3q18-10 29 4l-8 11-20-3z" fill="#202a27"/>
-        <path d="M89 47q8-5 16 0m18-1q8-5 14 1" stroke="#e88c4a" stroke-width="4"/>
-        <path d="M93 60q14 9 27 0l10 26-22 18-25-18z" fill="#4a241d" stroke="#8c6344" stroke-width="2"/>
-        <path d="m96 67 8 4-3 19-7-1zm18 3 8-4 4 21-8 3z" fill="#d5c8a5"/>
-        <path d="M185 241 163 45" stroke="#2d241b" stroke-width="12" stroke-linecap="round"/>
-        <path d="M184 238 163 48" stroke="url(#rag-leather)" stroke-width="7" stroke-linecap="round"/>
-        <path d="M163 53Q147 39 154 23L166 7Q174-2 183 8l11 17q10 16-2 29l-12 11-18-3z" fill="url(#rag-axe)" stroke="#272d2c" stroke-width="3"/>
-        <path d="m164 27-25-19q-10-4-8 7l18 30 15 1zm15-2 17-22q8-5 10 5l-6 34-16 7z" fill="#bbc6c2" stroke="#444e4e" stroke-width="3"/>
-        <path d="m161 52 31 0" stroke="#e7d69e" stroke-width="3"/>
+        <path d="M83 34Q88 7 111 9q25 1 29 24l-8 9-8-15-13-6-13 10-8 13z" fill="#62432f" stroke="#30251f" stroke-width="4"/>
+        <path d="M84 42q17-13 31-4l-2 12-25 3zm31-3q18-10 29 4l-8 11-20-3z" fill="#694638"/>
+        <path d="M89 47q8-5 16 0m18-1q8-5 14 1" stroke="#34251f" stroke-width="4"/>
+        <path d="M95 48h4m23-1h4" stroke="#e0c28f" stroke-width="2"/>
+        <path d="m111 48-4 13 7 3" fill="none" stroke="#754b3a" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M93 63q14 10 29 0l12 20-18 17-24-4-12-16z" fill="#49342f" stroke="#30241f" stroke-width="3"/>
+        <path d="M96 69q8 5 15 0m4 1q7 5 13 0M98 87q12 5 23 0" fill="none" stroke="#745248" stroke-width="2.5" stroke-linecap="round"/>
+        <g id="weapon-svg-ragnar" transform="translate(53 15) scale(1.05)"></g>
         <g class="hero-shield">
           <path d="M25 106 50 112 46 151 34 165 22 150 19 115z" fill="#455849" stroke="#d3b46f" stroke-width="3"/>
           <path d="m34 120 4 9 8 3-8 4-4 9-4-9-7-4 7-3z" fill="#bd5545"/>
@@ -407,28 +411,33 @@
     <div class="desc" id="player-desc">Loading character...</div>
     <div class="controls">
       <button class="btn-attack action-button" onclick="doAction('/api/attack', {}, 'player-attack')">⚔️ Attack</button>
-      <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'sword'})">🗡️ Sword</button>
-      <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'knife'})">🔪 Knife</button>
-      <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'bow'})">🏹 Bow</button>
-      <button class="btn-weapon action-button" onclick="doAction('/api/weapon', {weapon:'cannon'})">💣 Siege Cannon</button>
+      <button class="btn-attack action-button" id="btn-rage" onclick="doAction('/api/rage_attack', {}, 'rage-attack')" hidden>🔥 Rage Attack</button>
+      <button class="btn-weapon action-button" data-weapon="sword" data-special-role="knight" onclick="doAction('/api/weapon', {weapon:'sword'})">🗡️ Sword</button>
+      <button class="btn-weapon action-button" data-weapon="spear" data-special-role="valkyrie" onclick="doAction('/api/weapon', {weapon:'spear'})" hidden>🔱 Spear</button>
+      <button class="btn-weapon action-button" data-weapon="axe" data-special-role="ragnar" onclick="doAction('/api/weapon', {weapon:'axe'})" hidden>🪓 Battle Axe</button>
+      <button class="btn-weapon action-button" data-weapon="knife" onclick="doAction('/api/weapon', {weapon:'knife'})">🔪 Knife</button>
+      <button class="btn-weapon action-button" data-weapon="bow" onclick="doAction('/api/weapon', {weapon:'bow'})">🏹 Bow</button>
       <button id="btn-undo" class="btn-history action-button" onclick="doAction('/api/undo', {})">↶ Undo</button>
       <button id="btn-redo" class="btn-history action-button" onclick="doAction('/api/redo', {})">↷ Redo</button>
       <button class="btn-hero action-button" data-hero-role="knight" onclick="doAction('/api/switch_character', {role:'knight'})">Knight</button>
       <button class="btn-hero action-button" data-hero-role="valkyrie" onclick="doAction('/api/switch_character', {role:'valkyrie'})">Valkyrie</button>
       <button class="btn-hero action-button" data-hero-role="ragnar" onclick="doAction('/api/switch_character', {role:'ragnar'})">Ragnar</button>
-      <button id="btn-shield" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'shield'})">🛡️ Iron Shield</button>
-      <button id="btn-aura" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'aura'})">🔥 Magic Aura</button>
+      <button id="btn-shield" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'shield'}, 'turn-action')">🛡️ Iron Shield</button>
+      <button id="btn-aura" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'aura'}, 'turn-action')">🔥 Magic Aura</button>
+      <button id="btn-elixir" class="btn-buff action-button" onclick="doAction('/api/decorate', {buff:'elixir'}, 'turn-action')">🧪 Elixir +40 HP (0/3 hits)</button>
       <button class="btn-reset action-button reset-button" onclick="doAction('/api/reset', {})">🔄 Reset</button>
     </div>
-    <div class="history-status"><span id="combo-status">Combo: 0/2</span> · <span id="history-count">Commands: 0</span></div>
+    <div class="history-status"><span id="combo-status">Special hits: 0/2</span> · <span id="history-count">Commands: 0</span></div>
   </section>
   <div class="log-box" id="log-box" aria-live="polite"></div>
 
   <script>
     const weaponSVGs = {
-      sword: '<path d="M96 69 113 21 117 20 112 74 105 93Z" fill="url(#blade)" stroke="#e3e5dc" stroke-width="1.5"/><path d="m93 74 19-4 3 5-19 5z" fill="#b68e4d" stroke="#e4cc8b"/><path d="m101 78 6-1-2 28-6 1z" fill="url(#leather)"/><path d="m97 103 11-2 2 4-11 3z" fill="#bea264"/>',
-      knife: '<path d="m99 70 26-24-8 35-14 15z" fill="url(#blade)" stroke="#e3e5dc" stroke-width="1.5"/><path d="m95 77 20-12 3 5-20 13z" fill="#b68e4d"/><path d="m101 81 6-3 7 25-6 3z" fill="url(#leather)"/><path d="m105 104 11-4 2 5-11 5z" fill="#bea264"/>',
-      bow: '<path d="M102 38Q137 70 101 112" fill="none" stroke="#684221" stroke-width="8"/><path d="M102 38Q137 70 101 112" fill="none" stroke="#b17a3e" stroke-width="3"/><path d="M102 38 101 112" stroke="#e1d5bd" stroke-width="1.4"/><path d="m101 73 35-4-4 5-31 1z" fill="url(#blade)" stroke="#fff"/>'
+      sword: '<path d="M96 69 113 21 117 20 112 74 105 93Z" fill="url(#weapon-metal)" stroke="#e3e5dc" stroke-width="1.5"/><path d="m93 74 19-4 3 5-19 5z" fill="#b68e4d" stroke="#e4cc8b"/><path d="m101 78 6-1-2 28-6 1z" fill="url(#weapon-wood)"/><path d="m97 103 11-2 2 4-11 3z" fill="#bea264"/>',
+      knife: '<path d="m99 70 26-24-8 35-14 15z" fill="url(#weapon-metal)" stroke="#e3e5dc" stroke-width="1.5"/><path d="m95 77 20-12 3 5-20 13z" fill="#b68e4d" stroke="#e4cc8b"/><path d="m101 81 6-3 7 25-6 3z" fill="url(#weapon-wood)"/><path d="m105 104 11-4 2 5-11 5z" fill="#bea264"/>',
+      bow: '<path d="M102 38Q137 70 101 112" fill="none" stroke="#382619" stroke-width="9"/><path d="M102 38Q137 70 101 112" fill="none" stroke="url(#weapon-wood)" stroke-width="5"/><path d="M102 38 101 112" stroke="#eee3cf" stroke-width="1.5"/><path d="m101 73 35-4-4 5-31 1z" fill="url(#weapon-metal)" stroke="#fff"/><path d="m102 39 5 4m-7 64 5-4" stroke="#c7a36e" stroke-width="2"/>',
+      spear: '<path d="m103 111 9 4 34-83-9-4z" fill="#39251c" stroke="#1e1917" stroke-width="2"/><path d="m105 104 8 4 29-71-8-4z" fill="url(#weapon-wood)" stroke="#d3a969" stroke-width="1.5"/><path d="m112 96 8 3m-3-15 8 3m-2-15 8 3m-2-15 8 3" stroke="#c99c58" stroke-width="3"/><path d="m138 32 4-17 9-12 7 14 2 16-10 7z" fill="url(#weapon-metal)" stroke="#eee1c2" stroke-width="2"/><path d="m145 28 7-14 2 17-7 5z" fill="#f4eddb" opacity=".75"/><path d="m149 38 10-4 2 5-10 5z" fill="#b37a3e"/><path d="m109 103 8 3-2 6-8-3z" fill="#922e27"/>',
+      axe: '<path d="m103 81 30-55 8 4-25 57-5 30-8-2 3-29z" fill="#30231b" stroke="#171719" stroke-width="2"/><path d="m106 80 26-49 4 3-23 53-4 28-5-1 3-27z" fill="url(#weapon-wood)" stroke="#d3a969" stroke-width="1.5"/><path d="m108 88 10 3m-13 9 10 3m-12 8 10 3m24-78 7 4m-5 5 7 4" stroke="#bf8746" stroke-width="3"/><path d="M132 34Q128 21 141 12l17-7q12-3 18 7l-2 16q-4 12-19 13l-15-3-10 18-9-5 7-17z" fill="url(#weapon-metal)" stroke="#e8dfc8" stroke-width="2.5"/><path d="m144 14 13-5q12-2 16 6l-3 10q-7 8-19 6l-8-3-9 17-5-3 8-20z" fill="#f7f2e3" opacity=".68"/><path d="m139 41 15 5-4 8-15-5z" fill="#9d342d" stroke="#e1bc72" stroke-width="2"/><path d="m144 42 6 3-5 6-6-2z" fill="#e7c17a"/>'
     };
 
     const arena = document.getElementById("arena");
@@ -437,14 +446,15 @@
     const particles = [];
     const slashes = [];
     const projectiles = [];
-    const MAX_PARTICLES = 145;
+    const MAX_PARTICLES = 72;
     let width = 1, height = 1, lastEmit = 0, actionBusy = false, gameOver = false, latestStatus = null;
     let telemetryCount = 0;
     let currentWeapon = "sword";
+    let lastRenderedWeapon = null, lastRenderedRole = null;
 
     function resizeCanvas() {
       const rect = arena.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
       width = rect.width; height = rect.height;
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -536,7 +546,6 @@
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.seed + t * 5);
           ctx.globalAlpha = alpha;
           ctx.fillStyle = p.seed % 2 < 1 ? "#b8e4f5" : "#c5c8cb";
-          ctx.shadowColor = "#6ccaff"; ctx.shadowBlur = 9;
           ctx.beginPath(); ctx.moveTo(0, -p.size); ctx.lineTo(p.size * .55, p.size * .8);
           ctx.lineTo(-p.size * .45, p.size * .45); ctx.closePath(); ctx.fill();
           ctx.restore();
@@ -557,7 +566,7 @@
       for (let i = slashes.length - 1; i >= 0; i--) {
         const s = slashes[i], t = (now - s.born) / s.life;
         if (t >= 1) { slashes.splice(i, 1); continue; }
-        ctx.save(); ctx.globalAlpha = 1 - t; ctx.lineWidth = 10 * (1 - t) + 2; ctx.strokeStyle = "#ffb43c"; ctx.shadowColor = "#ff451d"; ctx.shadowBlur = 20;
+        ctx.save(); ctx.globalAlpha = 1 - t; ctx.lineWidth = 10 * (1 - t) + 2; ctx.strokeStyle = "#ffb43c";
         ctx.beginPath(); ctx.arc(s.x, s.y, 42 + t * 38, Math.PI * (1.15 + t * .2), Math.PI * (1.85 + t * .2)); ctx.stroke();
         ctx.lineWidth = 2; ctx.strokeStyle = "#fff2bc"; ctx.beginPath(); ctx.arc(s.x, s.y, 42 + t * 38, Math.PI * (1.15 + t * .2), Math.PI * (1.85 + t * .2)); ctx.stroke(); ctx.restore();
       }
@@ -574,12 +583,29 @@
         line.appendChild(document.createTextNode(text));
       }
       box.prepend(line);
+      while (box.childElementCount > 40) box.lastElementChild.remove();
+    }
+    function setText(id, value) {
+      const element = document.getElementById(id);
+      if (element.textContent !== value) element.textContent = value;
+    }
+    function setWidth(id, value) {
+      const element = document.getElementById(id);
+      if (element.style.width !== value) element.style.width = value;
+    }
+    function afterAnimation(element, animationName, callback) {
+      const listener = event => {
+        if (event.animationName !== animationName) return;
+        element.removeEventListener("animationend", listener);
+        callback();
+      };
+      element.addEventListener("animationend", listener);
     }
     function floatText(text, element, blocked = false) {
       const p = pointFor(element, .5, .28), label = document.createElement("div");
       label.className = `combat-text${blocked ? " blocked" : ""}`; label.textContent = text;
       label.style.left = `${p.x}px`; label.style.top = `${p.y}px`; arena.appendChild(label);
-      setTimeout(() => label.remove(), 950);
+      afterAnimation(label, "float-text", () => label.remove());
     }
     function shieldBreakEffect(target = "player") {
       const element = document.getElementById(target === "enemy" ? "troll" : "arthur");
@@ -601,16 +627,16 @@
       telemetryCount = (data.telemetry_events || []).length;
       latestStatus = data;
       gameOver = data.game_over === true;
-      document.documentElement.dataset.heroRole = data.hero_role;
-      document.getElementById("player-name").textContent = data.player_name;
+      if (document.documentElement.dataset.heroRole !== data.hero_role) document.documentElement.dataset.heroRole = data.hero_role;
+      setText("player-name", data.player_name);
       const roleLabels = { knight: "Knight", valkyrie: "Valkyrie", ragnar: "Ragnar" };
-      document.getElementById("hero-role-badge").textContent = roleLabels[data.hero_role] || data.hero_role;
-      document.getElementById("player-desc").textContent = data.player_desc;
-      document.getElementById("player-hp-text").textContent = `${data.player_hp} / ${data.player_max_hp} HP`;
-      document.getElementById("player-bar").style.width = `${Math.max(0, (data.player_hp / data.player_max_hp) * 100)}%`;
-      document.getElementById("enemy-name").textContent = data.enemy_name;
-      document.getElementById("enemy-hp-text").textContent = `${data.enemy_hp} / ${data.enemy_max_hp} HP`;
-      document.getElementById("enemy-bar").style.width = `${Math.max(0, (data.enemy_hp / data.enemy_max_hp) * 100)}%`;
+      setText("hero-role-badge", roleLabels[data.hero_role] || data.hero_role);
+      setText("player-desc", data.player_desc);
+      setText("player-hp-text", `${data.player_hp} / ${data.player_max_hp} HP`);
+      setWidth("player-bar", `${Math.max(0, (data.player_hp / data.player_max_hp) * 100)}%`);
+      setText("enemy-name", data.enemy_name);
+      setText("enemy-hp-text", `${data.enemy_hp} / ${data.enemy_max_hp} HP`);
+      setWidth("enemy-bar", `${Math.max(0, (data.enemy_hp / data.enemy_max_hp) * 100)}%`);
       const hero = document.getElementById("arthur");
       hero.dataset.role = data.hero_role;
       document.querySelectorAll(".hero-art").forEach(art => {
@@ -618,28 +644,46 @@
       });
       document.querySelectorAll("[data-hero-role]").forEach(button => {
         button.classList.toggle("selected", button.dataset.heroRole === data.hero_role);
+        const fallen = data.dead_heroes.includes(button.dataset.heroRole);
+        button.classList.toggle("fallen", fallen);
+        const label = `${button.dataset.heroRole} hero${fallen ? ", fallen" : ""}`;
+        if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
       });
       currentWeapon = data.weapon;
-      document.getElementById("weapon-svg").innerHTML = weaponSVGs[data.weapon] || weaponSVGs.sword;
+      if (lastRenderedWeapon !== data.weapon || lastRenderedRole !== data.hero_role) {
+        const drawing = weaponSVGs[data.weapon] || weaponSVGs.sword;
+        document.getElementById("weapon-svg").innerHTML = drawing;
+        document.getElementById("weapon-svg-valkyrie").innerHTML = drawing;
+        document.getElementById("weapon-svg-ragnar").innerHTML = drawing;
+        lastRenderedWeapon = data.weapon;
+        lastRenderedRole = data.hero_role;
+      }
+      document.querySelectorAll("[data-special-role]").forEach(button => {
+        button.hidden = button.dataset.specialRole !== data.hero_role;
+      });
+      document.getElementById("btn-rage").hidden = !data.rage_unlocked;
+      document.getElementById("btn-elixir").textContent = data.healing_elixir_used
+        ? "🧪 Elixir used"
+        : `🧪 Elixir +40 HP (${Math.min(data.attacks_landed, 3)}/3 hits)`;
       const arthur = hero;
       arthur.classList.toggle("shield-active", data.has_shield);
       arthur.classList.toggle("aura-active", data.has_aura);
       const shieldButton = document.getElementById("btn-shield");
-      shieldButton.textContent = data.has_shield
+      const shieldText = data.has_shield
         ? `🛡️ Iron Shield (${data.shield_hits_left}/3)`
         : "🛡️ Iron Shield";
-      document.getElementById("shield-status").textContent = data.has_shield
+      if (shieldButton.textContent !== shieldText) shieldButton.textContent = shieldText;
+      setText("shield-status", data.has_shield
         ? `🛡️ Shield: ${data.shield_hits_left}/3 hits remaining`
-        : "🛡️ Shield: inactive";
-      document.getElementById("enemy-guard-status").textContent = data.enemy_guard_active ? "GUARDING · next hit halved" : "No guard";
+        : "🛡️ Shield: inactive");
+      setText("enemy-guard-status", data.enemy_guard_active ? "GUARDING · next hit halved" : "No guard");
       document.getElementById("enemy-guard-status").classList.toggle("guarding", data.enemy_guard_active);
-      document.getElementById("enemy-shield-status").textContent = data.enemy_has_shield
+      setText("enemy-shield-status", data.enemy_has_shield
         ? `Ward: ${data.enemy_shield_hits_left}/3 hits`
-        : "Ward: inactive";
-      document.getElementById("last-ai-action").textContent = data.last_ai_action.toUpperCase();
-      document.getElementById("btn-aura").disabled = data.has_aura;
-      document.getElementById("combo-status").textContent = `Combo: ${data.combo_streak}/${data.combo_threshold}`;
-      document.getElementById("history-count").textContent = `Commands: ${data.history_count}`;
+        : "Ward: inactive");
+      setText("last-ai-action", data.last_ai_action.toUpperCase());
+      setText("combo-status", `Special hits: ${data.special_hits}/2`);
+      setText("history-count", `Commands: ${data.history_count}`);
       const troll = document.getElementById("troll");
       arthur.classList.toggle("defeated", data.player_hp <= 0);
       troll.classList.toggle("defeated", gameOver && data.outcome === "victory");
@@ -654,7 +698,7 @@
       if (gameOver) {
         document.getElementById("outcome-title").textContent = data.outcome_message;
         document.getElementById("outcome-copy").textContent = data.outcome === "defeat"
-          ? `${data.player_name} has fallen. Switch heroes to return to battle.`
+          ? "All heroes have fallen. The town is lost."
           : "The troll is defeated. The town is safe once more.";
       }
       if (wasGameOver && !gameOver) {
@@ -672,27 +716,35 @@
       actionBusy = busy;
       document.querySelectorAll(".action-button").forEach(button => {
         const canUseUndo = button.id === "btn-undo" && latestStatus && latestStatus.can_undo;
-        const canSwitchFromDefeat = Boolean(
-          button.dataset.heroRole && latestStatus && latestStatus.outcome === "defeat" && latestStatus.enemy_hp > 0
+        const isFallenHero = Boolean(
+          button.dataset.heroRole && latestStatus && latestStatus.dead_heroes.includes(button.dataset.heroRole)
         );
-        button.disabled = busy || (gameOver && !button.classList.contains("reset-button") && !canUseUndo && !canSwitchFromDefeat) ||
+        const disabled = busy || isFallenHero || (gameOver && !button.classList.contains("reset-button") && !canUseUndo) ||
           (button.id === "btn-undo" && !(latestStatus && latestStatus.can_undo)) ||
           (button.id === "btn-redo" && !(latestStatus && latestStatus.can_redo)) ||
+          (button.dataset.weapon && latestStatus &&
+            !latestStatus.available_weapons.includes(button.dataset.weapon)) ||
+          (button.id === "btn-rage" && !(latestStatus && latestStatus.rage_unlocked)) ||
+          (button.id === "btn-elixir" &&
+            !(latestStatus && latestStatus.healing_elixir_unlocked)) ||
           (button.id === "btn-shield" && document.getElementById("arthur").classList.contains("shield-active")) ||
           (button.id === "btn-aura" && document.getElementById("arthur").classList.contains("aura-active"));
+        if (button.disabled !== disabled) button.disabled = disabled;
       });
     }
     function hitEffect(element, heavy = false) {
       element.classList.remove("hit"); void element.offsetWidth; element.classList.add("hit");
-      setTimeout(() => element.classList.remove("hit"), 600);
-      if (heavy) arena.classList.add("shake-screen");
-      if (heavy) setTimeout(() => arena.classList.remove("shake-screen"), 250);
+      afterAnimation(element, "hit-flash", () => element.classList.remove("hit"));
+      if (heavy) {
+        arena.classList.add("shake-screen");
+        afterAnimation(arena, "screen-shake", () => arena.classList.remove("shake-screen"));
+      }
     }
     async function doAction(url, body = {}, anim = "") {
-      const switchingFromDefeat = url === "/api/switch_character" && latestStatus && latestStatus.outcome === "defeat";
-      if (actionBusy || (gameOver && url !== "/api/reset" && url !== "/api/undo" && !switchingFromDefeat)) return;
+      if (actionBusy || (gameOver && url !== "/api/reset" && url !== "/api/undo")) return;
       const player = document.getElementById("arthur"), enemy = document.getElementById("troll");
       const shieldWasActive = player.classList.contains("shield-active");
+      const playerRoleBefore = latestStatus && latestStatus.hero_role;
       const enemyHealthBefore = Number(document.getElementById("enemy-hp-text").textContent.split(" / ")[0]);
       const playerHealthBefore = Number(document.getElementById("player-hp-text").textContent.split(" / ")[0]);
       setBusy(true);
@@ -711,7 +763,7 @@
           renderedAtImpact = true;
             return data;
         }
-        if (anim === "player-attack") {
+        if (anim === "player-attack" || anim === "rage-attack") {
           const isBow = url === "/api/attack" && currentWeapon === "bow";
           const flaming = player.classList.contains("aura-active");
           if (isBow) {
@@ -734,7 +786,7 @@
             await new Promise(resolve => setTimeout(resolve, 280));
             player.classList.remove("attacking");
           }
-        } else if (anim === "enemy-attack") {
+        } else if (anim === "enemy-attack" || anim === "turn-action") {
           enemy.classList.add("enemy-windup");
           await new Promise(resolve => setTimeout(resolve, 260));
           enemy.classList.remove("enemy-windup"); enemy.classList.add("enemy-slam");
@@ -747,7 +799,8 @@
           await new Promise(resolve => setTimeout(resolve, 260));
           enemy.classList.remove("enemy-slam");
         }
-        if (anim === "player-attack" && latestStatus && latestStatus.last_ai_action === "attack") {
+        if ((anim === "player-attack" || anim === "rage-attack") &&
+            latestStatus && latestStatus.last_ai_action === "attack") {
           enemy.classList.add("enemy-windup");
           await new Promise(resolve => setTimeout(resolve, 150));
           enemy.classList.remove("enemy-windup"); enemy.classList.add("enemy-slam");
@@ -755,7 +808,12 @@
           enemy.classList.remove("enemy-slam");
           if (!gameOver) hitEffect(player, true);
           const damage = Math.max(0, playerHealthBefore - latestStatus.player_hp);
-          floatText(shieldWasActive ? `-${damage} 🛡️ BLOCKED` : `-${damage}`, player, shieldWasActive);
+          const fallen = playerRoleBefore && latestStatus.dead_heroes.includes(playerRoleBefore);
+          floatText(
+            fallen ? `${playerRoleBefore.toUpperCase()} FALLEN` : shieldWasActive ? `-${damage} 🛡️ BLOCKED` : `-${damage}`,
+            player,
+            shieldWasActive && !fallen
+          );
         }
         if (!renderedAtImpact) await renderImpactState();
         if (anim === "enemy-attack" && shieldWasActive) addLog("Iron Shield caps incoming damage at 5.", "Decorator");
